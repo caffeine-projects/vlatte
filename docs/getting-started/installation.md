@@ -24,7 +24,7 @@ Choose a [release binary](https://github.com/caffeine-projects/vlatte/releases) 
 With Go 1.27 or later, install a specific CLI version:
 
 ```sh
-go install github.com/caffeine-projects/vlatte/cmd/vlatte@v1.4.0
+go install github.com/caffeine-projects/vlatte/cmd/vlatte@v1.4.1
 vlatte version
 ```
 
@@ -45,7 +45,7 @@ docker run --rm ghcr.io/caffeine-projects/vlatte version
 To start a server inside a Go test, use Go 1.27 or later. From your module directory, add VLatte:
 
 ```sh
-go get github.com/caffeine-projects/vlatte@v1.4.0
+go get github.com/caffeine-projects/vlatte@v1.4.1
 ```
 
 Write your first [HTTP test](/getting-started/quick-start#http) or [gRPC test](/getting-started/quick-start#grpc) and run `go test -v .`. Explore the [Go API on pkg.go.dev](https://pkg.go.dev/github.com/caffeine-projects/vlatte).

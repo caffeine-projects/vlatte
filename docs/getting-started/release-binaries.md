@@ -7,7 +7,7 @@ Choose an archive from [GitHub Releases](https://github.com/caffeine-projects/vl
 Download the `.tar.gz` for `linux` or `darwin`. This example installs the Linux AMD64 release. On a Mac with Apple Silicon, use `darwin_arm64` in the archive name.
 
 ```sh
-VERSION=v1.4.0
+VERSION=v1.4.1
 ARCHIVE="vlatte_${VERSION#v}_linux_amd64.tar.gz"
 curl -fLO "https://github.com/caffeine-projects/vlatte/releases/download/$VERSION/$ARCHIVE"
 tar -xzf "$ARCHIVE" vlatte
@@ -37,7 +37,7 @@ The release workflow of this repository builds every archive and image, and sign
 To verify an archive before installing it, start in an empty directory. Download the archive and signed checksum list, verify the signature, then check the archive against the list.
 
 ```sh
-VERSION=v1.4.0
+VERSION=v1.4.1
 ARCHIVE="vlatte_${VERSION#v}_linux_amd64.tar.gz"
 gh release download "$VERSION" -R caffeine-projects/vlatte -p checksums.txt -p checksums.txt.sigstore.json -p "$ARCHIVE"
 

@@ -4,7 +4,7 @@ To run a standalone server for any client, follow [the CLI example](#the-cli). T
 
 ```sh
 go mod init example.com/vlatte-demo
-go get github.com/caffeine-projects/vlatte@v1.4.0
+go get github.com/caffeine-projects/vlatte@v1.4.1
 ```
 
 For other ways to get VLatte, see [Installation](/getting-started/installation).
