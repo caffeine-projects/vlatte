@@ -24,6 +24,9 @@
     "* 0-6 * * *"
   ],
   "minimumReleaseAge": "1 day",
+  "npm": {
+    "minimumReleaseAgePackageManagerSync": true
+  },
   "prHourlyLimit": 3,
   "prConcurrentLimit": 10,
   "rebaseWhen": "conflicted",
@@ -44,7 +47,8 @@
       ],
       "separateMajorMinor": true,
       "postUpdateOptions": [
-        "gomodTidyAll"
+        "gomodTidyAll",
+        "gomodUpdateImportPaths"
       ]
     },
     {
@@ -99,26 +103,7 @@
       "matchPackageNames": [
         "vite"
       ],
-      "separateMajorMinor": true
-    },
-    {
-      "matchManagers": [
-        "npm"
-      ],
-      "matchFileNames": [
-        "docs/package.json"
-      ],
-      "matchDepTypes": [
-        "overrides"
-      ],
-      "matchPackageNames": [
-        "vite"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "dependencyDashboardApproval": true,
-      "groupName": null
+      "allowedVersions": "6.x"
     },
     {
       "matchManagers": [
