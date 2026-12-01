@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"sync"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/caffeine-projects/vlatte/internal/config"
 )

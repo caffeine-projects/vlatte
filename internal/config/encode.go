@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Encode writes v, a value of the data model, as a JSON or YAML document. format is json, yaml or yml,

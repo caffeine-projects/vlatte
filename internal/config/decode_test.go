@@ -195,10 +195,9 @@ func TestYAMLDocuments_AnchorsBelongToTheirOwnDocument(t *testing.T) {
 	}
 
 	documents, err = YAMLDocuments([]byte("value: &v first\n---\ncopy: *v\n"))
-	require.NoError(t, err)
-	require.Len(t, documents, 2)
-	_, err = Parse(documents[1].Data, "yaml")
+	require.ErrorContains(t, err, "yaml: document 2:")
 	require.ErrorContains(t, err, "unknown anchor 'v' referenced")
+	require.Nil(t, documents)
 }
 
 func TestPropDecode_FormatsAgree(t *testing.T) {
