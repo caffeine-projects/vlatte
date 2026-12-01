@@ -1,8 +1,18 @@
 # Pipes
 
-Pipes are HTTP only, and Go only: in [mock files](/http/mock-files), `pipes`, `wire_pipes` and `upstream_pipes` list [faults](/http/faults#in-mock-files).
+Choose a pipe based on which bytes the client or upstream should receive.
 
-In Go, `Pipe` passes the body of each answer of a mock through pipes, in order, before it reaches the client: to delay it, send it in parts, change it or cut it. A pipe is a `vlatte.Pipe`. For each answer, its `Open` makes the pipe's stage of that answer's `vlatte.Flow`, so a stage keeps what it counts for one answer only: a mock's answers don't share it.
+| What to change | Go builder | Mock-file key for faults |
+|---|---|---|
+| The response body before it reaches the client | `Pipe` | `pipes` |
+| The raw HTTP/1.x response, including the status line and headers | `WirePipe` | `wire_pipes` |
+| The request body that a proxy reply forwards to its target | `UpstreamPipe` | `upstream_pipes` |
+
+Custom pipes are written in Go. Mock-file keys take [built-in faults](/http/faults#in-mock-files).
+
+## Response body
+
+`Pipe` can transform the body, split writes, delay them or cut the reply. This pipe sends `HELLO` to the client.
 
 ```go
 upper := vlatte.PipeFunc(func(_ context.Context, b []byte, next vlatte.Stage) (int, error) {
@@ -16,18 +26,27 @@ upper := vlatte.PipeFunc(func(_ context.Context, b []byte, next vlatte.Stage) (i
 m.MustMock(mockhttp.Getf("/hello").Pipe(upper).Reply(mockhttp.OK().PlainText("hello")))
 ```
 
-## Stages
-
-A stage gets each write of the body, each flush, and the end of the answer, an empty body included. It can pass a write on as it is, changed, in parts, later or not at all, and send what it holds at a flush or at the end. It may write from a goroutine of its own, and needs no lock: vlatte orders its writes with the reply's. Pipes can change the body's length, so the answer has no `Content-Length`. A stage aborts the answer by returning an error that matches `vlatte.ErrAbort`, or with `Flow.Abort`, such as from a timer, which ends a reply that waits on the answer's context, as a proxy reply does. The mock still counts the call and runs its callbacks and events. Then the connection is cut, after what was sent: an HTTP/1 connection is closed, and an HTTP/2 stream is reset. With `vlatte.ErrReset`, an HTTP/1 connection is reset too, so the client reads `ECONNRESET`. A failure, such as a failing reply, is vlatte's answer, and skips the pipes.
+A pipe can change the length, so the response omits `Content-Length`. An abort stops the reply after any bytes already sent. HTTP/1.x closes the connection, and HTTP/2 resets the stream. With `vlatte.ErrReset`, HTTP/1.x resets the connection too, which a client can observe as `ECONNRESET`. The mock still counts the call and runs its callbacks and events.
 
 ## Wire pipes
 
-`WirePipe` passes every byte of each answer through its pipes, after those of `Pipe`: the status line, the headers, the framing of the body and the body, so a pipe can send what isn't HTTP, such as nothing at all, half the headers, or garbage after a valid head. The mock takes its connection over and answers in HTTP/1.x itself, with `Connection: close`: the body is chunked over HTTP/1.1, and ends with the connection over HTTP/1.0. A request over HTTP/2 can't give its connection over, so it gets vlatte's error answer: turn HTTP/2 off, or use an HTTP/1.1 client, to test a mock with wire pipes. An abort closes the connection without the rest of the answer, and `vlatte.ErrReset` resets it, once the mock counted the call and ran its callbacks and events. A recording leaves out the answers of mocks with wire pipes.
+`WirePipe` runs after any body pipes and can cut or corrupt the status line, headers, body framing or body. Use an HTTP/1.x client. An HTTP/2 request receives VLatte's error response because a wire pipe needs control of the connection.
+
+The reply carries `Connection: close`. HTTP/1.1 uses chunked framing, while HTTP/1.0 marks the end by closing the connection. An abort closes the connection without the rest of the reply. Use `vlatte.ErrReset` to reset it. Recordings omit replies from mocks with wire pipes.
 
 ## Upstream pipes
 
-`UpstreamPipe` passes what a mock sends on through its pipes: the body of the request a proxy reply sends to its target. Pipes can change its length, so the target gets it chunked. The server reads the body of a request before it matches a mock, so these pipes don't slow the client's upload: they apply to what the mock sends on. A body the server doesn't read whole, with `NoBodyParsing` or past `MaxBodyParsingLimit`, is read from the client as the target reads it, a small piece at a time, so a pipe that slows it slows the upload too, once the connection's buffers are full. A mock with wire pipes takes its connection over before it replies, so it reads such a body through these pipes first: they pace the upload, and a proxy's target gets the body as they passed it on, at once. A stage that aborts ends the call to the target, and the client's answer is cut as for any abort.
+`UpstreamPipe` changes or delays the request body sent to a proxy target. The upstream receives a chunked body when the length can change. The client usually finishes uploading before proxying starts, so a delay here affects the target's reads. With `NoBodyParsing` or a body past `MaxBodyParsingLimit`, upstream reads can also pace the client upload once the connection buffers fill. When wire pipes also take over the connection, the upstream pipes pace that upload before the target gets the processed body.
+
+If an upstream stage aborts, the call to the target ends and the client receives a cut reply.
 
 ## Switched protocols
 
 A connection that switched protocols, such as a WebSocket, goes through the pipes too. The answer ends with its head, so its pipes end there, and a stage that cuts it leaves the client without a switch. Then what the target sends the client passes the mock's pipes again, in a flow of its own, then its wire pipes, which saw the `101` too. What the client sends the target passes its upstream pipes. A stage that aborts either way, even on a timer while nothing comes, cuts both sides, or resets them with `vlatte.ErrReset`.
+
+
+## Stages
+
+To extend a pipe, implement `vlatte.Pipe.Open`. It creates one stage per flow, so the stage can keep state for that reply. The stage receives writes, flushes and the end of the flow, including an empty response body. It can emit from its own goroutine. VLatte orders those writes with the reply's writes.
+
+A stage can return an error matching `vlatte.ErrAbort` or call `Flow.Abort` to cancel the flow, for example when a timer expires while a proxy reply is waiting. VLatte's own error responses bypass the pipes. See the [Go API for pipes](https://pkg.go.dev/github.com/caffeine-projects/vlatte#Pipe).

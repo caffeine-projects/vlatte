@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { assertPageCoverage, renderSidebar, sidebarPages } from './sidebar.mjs'
+import { assertPageCoverage, renderSidebar, resourceUrl, sidebarPages } from './sidebar.mjs'
 
 test('nested navigation includes every page once, including linked group headings', () => {
   const sidebar = [{ text: 'Features', items: [
@@ -48,4 +48,23 @@ test('only explicitly named compatibility pages may be absent from navigation', 
   assert.throws(() => assertPageCoverage(
     ['recording/unlisted.md'], listed, ['recording/cli-admin.md'],
   ), { message: 'llms: recording/unlisted.md is in no sidebar group: add it to the sidebar in .vitepress/config.ts' })
+})
+
+test('the index keeps repeated page links, external links and site resources', () => {
+  const go = 'https://pkg.go.dev/github.com/caffeine-projects/vlatte'
+  const admin = 'https://vlatte.dev/reference/admin-api.html'
+  const schema = 'https://vlatte.dev/openapi/admin.yaml'
+  const standIns = { [admin]: schema }
+  const matcher = { text: 'Matchers', link: '/matchers/' }
+  const sidebar = [
+    matcher,
+    { text: 'Features', items: [matcher] },
+    { text: 'Reference', items: [{ text: 'Go', link: go }, { text: 'Admin API', link: admin }] },
+  ]
+
+  assert.deepEqual([...sidebarPages(sidebar, standIns)], ['matchers/index.md'])
+  const index = renderSidebar(sidebar, ({ text, link }) => `[${text}](${resourceUrl(link, standIns) ?? link})`)
+  assert.equal(index.split('[Matchers](/matchers/)').length - 1, 2)
+  assert.ok(index.includes(`[Go](${go})`))
+  assert.ok(index.includes(`[Admin API](${schema})`))
 })

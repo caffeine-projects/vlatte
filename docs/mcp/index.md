@@ -1,4 +1,4 @@
-# MCP overview
+# Control VLatte with MCP {#mcp-overview}
 
 vlatte speaks the [Model Context Protocol](https://modelcontextprotocol.io): an AI agent, such as a coding assistant, can drive a mock server with the same operations the [admin API](/admin-api/) serves over REST. It sees every mock, adds and changes them, records a real service, moves scenarios, and reads and checks the requests clients sent.
 
@@ -14,7 +14,7 @@ vlatte speaks the [Model Context Protocol](https://modelcontextprotocol.io): an 
 
 Every tool is listed in [MCP tools](/mcp/tools). For documentation you can give an agent before it writes code, see [Coding Agents](/agents/).
 
-To mock an MCP server that your code calls, rather than drive vlatte from an agent, see [Mocking a remote MCP server](/guides/mcp-server).
+If your application is the MCP client under test, start with [Mock an MCP server](/http/mcp).
 
 ## Connect an agent
 

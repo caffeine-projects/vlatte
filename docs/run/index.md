@@ -1,6 +1,6 @@
 # Run
 
-vlatte runs outside Go tests too: the `vlatte` command serves mock files, for apps in any language.
+The `vlatte` command serves mock files for apps in any language. [Choose an installation method](/getting-started/installation) and [make your first request](/getting-started/quick-start#the-cli).
 
 | Page | What it covers |
 |---|---|

@@ -1,8 +1,18 @@
 # Introduction
 
-VLatte mocks HTTP and gRPC APIs for tests and local development. Use it as a library inside Go tests, or run it as a standalone server for an app in any language, including web and mobile clients.
+VLatte is a **fast and lightweight API mocking framework**. It lets you run a mock server that stands in for a service your application depends on. Your client sends its usual network requests, and you define how the server responds. You can start VLatte inside a Go test or run it as a standalone server from YAML or JSON mock files for applications written in any language.
 
-Mocks match requests, return fixed or templated answers, simulate network failures, and record real services for later replay. You can check what your app sent through the request journal, and change a running server's mocks through its admin API or coding-agent tools.
+## Make integration tests repeatable
+
+Imagine a scheduling app that asks a partner API for available appointments. You want to know whether the app shows the right times and what it tells the user when the calendar is full. In a shared test environment, someone else can book the last appointment while your test is running. With VLatte, one test can supply two open slots and another can return an empty list. Each test can check both the date the app requested and what appeared on screen. [Test a frontend client](/guides/testing-a-frontend-client).
+
+## Build the frontend and backend in parallel
+
+A frontend team often needs to build a feature before the backend API is ready. The teams can start by agreeing on a contract covering the requests the frontend will send, the shape of a successful response, and the errors it should handle. The frontend team can turn those examples into mock files and use VLatte to build, test, and demo the interface while the backend team implements the API. Once the endpoint is available, the frontend can switch its API URL and run the same flows against the implementation. [Generate mocks from an OpenAPI contract](/openapi/generate).
+
+## Exercise failures that are hard to reproduce
+
+A live API can run smoothly through every test and still time out or drop a connection in production. A mock server lets you choose when those conditions occur. A regression test can replay a response that once broke your client. An end-to-end test can delay a reply and check what users see when the request times out. For a controlled chaos experiment, have VLatte return `503 Service Unavailable` twice and then succeed. You can check whether the application recovers and how many attempts it takes. [Record and replay a response](/guides/record-and-replay) or [run a chaos experiment](/guides/chaos-testing).
 
 ## Two ways to use it
 
@@ -14,16 +24,4 @@ Mocks match requests, return fixed or templated answers, simulate network failur
 
 Both modes load the same mock files and share the matching, reply, recording and verification features. Go also supports callbacks and custom reply functions that a declarative file cannot hold.
 
-## Choose your first workflow
-
-- **Go tests:** [Install the library](/getting-started/installation#the-library), then write an [HTTP or gRPC test](/getting-started/quick-start#http).
-- **Web, mobile or another language:** run the [standalone server](/getting-started/quick-start#the-cli), or follow [Testing a frontend client](/guides/testing-a-frontend-client). A binary or Docker image runs without a Go installation.
-- **An API with an OpenAPI spec:** [generate mocks from the spec](/openapi/), and serve them with the CLI.
-
-## Where to go next
-
-- [Install](/getting-started/installation) the library and the CLI.
-- Write a first test in the [quick start](/getting-started/quick-start).
-- Learn the few ideas everything else builds on in [Concepts](/getting-started/concepts).
-- See where a server's [settings](/getting-started/settings) come from: code, a `.vlatterc` file, `VLATTE_*` variables and flags.
-- Then read the section of your protocol, [HTTP](/http/) or [gRPC](/grpc/), and then the sections of the features both share, such as [Matchers](/matchers/), [Templating](/templating/) and [Scenarios](/scenarios/).
+[Choose an installation method](/getting-started/installation), then follow the [quick start](/getting-started/quick-start) to make your first request.

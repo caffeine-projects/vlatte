@@ -1,6 +1,6 @@
 # vlatte
 
-> Mock HTTP and gRPC APIs in Go tests, or serve mocks from files for apps in any language.
+> Fast and Lightweight API Mocking Framework. Mock HTTP and gRPC APIs in Go tests, or run a standalone server from YAML or JSON for clients in any language.
 
 vlatte is an API mocking framework at `github.com/caffeine-projects/vlatte`. There are two ways to use it:
 

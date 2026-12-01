@@ -4,7 +4,20 @@ import { fileURLToPath } from 'node:url'
 
 import { createMarkdownRenderer } from 'vitepress'
 
+import { renderSidebar } from '../scripts/sidebar.mjs'
 import config from './config.ts'
+
+test('Matchers opens as a sidebar section after gRPC with one catalog link', () => {
+  const sidebar = config.themeConfig.sidebar
+  const section = sidebar[sidebar.findIndex(item => item.text === 'gRPC') + 1]
+  const index = renderSidebar(sidebar, item => item.link)
+
+  assert.equal(section.text, 'Matchers')
+  assert.equal(section.collapsed, true)
+  assert.equal(section.link, undefined)
+  assert.deepEqual(section.items, [{ text: 'Overview', link: '/matchers/' }])
+  assert.equal(index.split('\n').filter(line => line.trim() === '- /matchers/').length, 1)
+})
 
 test('pages without rendered outline headings use the aside space', async () => {
   const md = await createMarkdownRenderer(fileURLToPath(new URL('..', import.meta.url)), {

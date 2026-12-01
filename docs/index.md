@@ -2,8 +2,8 @@
 layout: home
 markdownStyles: false
 title: vlatte
-titleTemplate: HTTP and gRPC API mocking
-description: Mock HTTP and gRPC APIs inside Go tests or from YAML and JSON for apps in any language.
+titleTemplate: Fast and Lightweight API Mocking Framework
+description: Fast and Lightweight API Mocking Framework. Mock HTTP and gRPC APIs in Go tests, or run a standalone server from YAML or JSON for clients in any language.
 ---
 
 <script setup>

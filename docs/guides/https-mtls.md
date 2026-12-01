@@ -1,10 +1,78 @@
 # HTTPS and mTLS mocks
 
-This guide tests a client of an API that serves HTTPS only, first with a certificate the client trusts, then with mutual TLS, where the client must present a certificate of its own. Then the `vlatte` command serves the same mock with the same certificates. It uses [TLS](/tls/) and [mock files](/http/mock-files).
+Use an mTLS listener to check both sides of a secure inventory request. A client that trusts the server and presents a valid client certificate gets `{"available": 7}`. A client that trusts the server but sends no certificate fails the TLS handshake.
+
+## Certificates
+
+Use [mkcert](https://github.com/FiloSottile/mkcert), the [VLatte CLI](/getting-started/installation), and curl. Start in a new working directory.
+
+| File | Role |
+|---|---|
+| `ca.pem` | The client uses this CA to verify the server. With mTLS the server also trusts this CA when it verifies the client. |
+| `localhost.pem` and `localhost-key.pem` | The server presents this certificate and keeps the private key. The certificate covers the host in the request URL. |
+| `client.pem` and `client-key.pem` | The client presents its own certificate for mTLS and keeps the private key. |
+
+```sh
+mkdir -p testdata/vlatte/_mocks
+mkcert -cert-file testdata/localhost.pem -key-file testdata/localhost-key.pem localhost 127.0.0.1
+mkcert -client -cert-file testdata/client.pem -key-file testdata/client-key.pem client
+cp "$(mkcert -CAROOT)/rootCA.pem" testdata/ca.pem
+```
+
+## The same mock from the CLI
+
+Save the stock response in this file.
+
+```yaml
+# testdata/vlatte/_mocks/stock.mock.yaml
+request:
+  method: GET
+  path: /stock/sku-1
+response:
+  status: 200
+  header:
+    content-type: application/json
+  body: '{"available": 7}'
+```
+
+Run VLatte in one terminal from the working directory. Run the two curl checks in a second terminal. The first returns HTTP 200. The second fails before the server sees an HTTP request.
+
+```sh
+vlatte --https --addr=127.0.0.1:8443 \
+  --tls-cert=testdata/localhost.pem --tls-key=testdata/localhost-key.pem --tls-ca=testdata/ca.pem
+
+curl --cacert testdata/ca.pem --cert testdata/client.pem --key testdata/client-key.pem \
+  https://127.0.0.1:8443/stock/sku-1
+# {"available": 7}
+
+curl --cacert testdata/ca.pem https://127.0.0.1:8443/stock/sku-1
+# TLS handshake fails because the client did not present a certificate.
+```
+
+In [Docker](/run/docker), mount `testdata` and set `VLATTE_HTTPS=true`, `VLATTE_TLS_CERT`, `VLATTE_TLS_KEY` and `VLATTE_TLS_CA`: the image serves HTTPS on port `8443`.
 
 ## The client
 
+From a Go module with VLatte and Testify installed, place the Go snippets in one `stock_test.go` beside the same `testdata/` directory. Run `go test -v -run '^TestStock_'` to check HTTPS and mTLS.
+
 ```go
+package stock_test
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/caffeine-projects/vlatte/mockhttp"
+)
+
 // Client calls the inventory API, which serves HTTPS only.
 type Client struct {
 	BaseURL string
@@ -38,20 +106,6 @@ func (c *Client) Stock(ctx context.Context, sku string) (int, error) {
 	return body.Available, nil
 }
 ```
-
-## Certificates
-
-[mkcert](https://github.com/FiloSottile/mkcert) makes a CA and the certificates it signs. Put them in `testdata`, next to the tests:
-
-```sh
-mkcert -cert-file testdata/localhost.pem -key-file testdata/localhost-key.pem localhost 127.0.0.1
-mkcert -client -cert-file testdata/client.pem -key-file testdata/client-key.pem client
-cp "$(mkcert -CAROOT)/rootCA.pem" testdata/ca.pem
-```
-
-The server certificate names `127.0.0.1`, as `m.URL()` does. Keys of test CAs belong to tests only: never give one to a real service.
-
-Without certificates of your own, `m.MustStartTLS()` serves a test certificate the client must skip verifying. That tests less: a client that verifies certificates, as it should, needs one it can trust.
 
 ## The HTTP client
 
@@ -133,29 +187,4 @@ func TestStock_WithMutualTLS(t *testing.T) {
 }
 ```
 
-## The same mock from the CLI
-
-The `vlatte` command serves a mock file with the same certificates:
-
-```yaml
-# testdata/vlatte/_mocks/stock.mock.yaml
-request:
-  method: GET
-  path: /stock/sku-1
-response:
-  status: 200
-  header:
-    content-type: application/json
-  body: '{"available": 7}'
-```
-
-```sh
-vlatte --https --addr=127.0.0.1:8443 \
-  --tls-cert=testdata/localhost.pem --tls-key=testdata/localhost-key.pem --tls-ca=testdata/ca.pem
-
-curl --cacert testdata/ca.pem --cert testdata/client.pem --key testdata/client-key.pem \
-  https://localhost:8443/stock/sku-1
-# {"available": 7}
-```
-
-In [Docker](/run/docker), mount `testdata` and set `VLATTE_HTTPS=true`, `VLATTE_TLS_CERT`, `VLATTE_TLS_KEY` and `VLATTE_TLS_CA`: the image serves HTTPS on port `8443`.
+See the [TLS reference](/tls/) for the HTTPS and mTLS settings.

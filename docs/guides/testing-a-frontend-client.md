@@ -1,10 +1,10 @@
 # Testing a frontend client
 
-Run VLatte as a local API for a web or mobile app, without installing Go. This guide serves a mock from a YAML file, calls it from a browser with `fetch`, and verifies the request through the admin API. It uses the [CLI](/run/cli), [mock files](/http/mock-files), [CORS](/http/cors) and [request verification](/verify/admin-api).
+A browser page fetches user 42 and displays `ann`. Check that the browser sent one GET, then change the mock and see the UI report a 503. You need Docker, a browser and a local web server such as Python 3's.
 
 ## Prepare the server
 
-Install Docker, then create a directory for the example:
+Create a directory for the example:
 
 ```sh
 mkdir -p frontend-example/mocks
@@ -13,7 +13,7 @@ cd frontend-example
 
 ## Create the mock
 
-Save this as `mocks/user_mock.yaml`:
+Save this as `mocks/user_mock.yaml`. The header value is a literal [equality matcher](/http/mock-files), so the request must supply `Authorization: Bearer test-token`.
 
 ```yaml
 # yaml-language-server: $schema=https://vlatte.dev/schemas/http.schema.json
@@ -38,7 +38,7 @@ Start the server in one terminal:
 docker run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
   -v "$PWD/mocks:/vlatte/testdata/vlatte/_mocks:ro" \
   ghcr.io/caffeine-projects/vlatte --journal-dir="" \
-  --cors-allowed-origin=http://localhost:5173
+  --cors-allowed-origin=http://127.0.0.1:5173
 ```
 
 The mock API listens on port `8080`; the admin API listens on `8081`. `--journal-dir=""` keeps this run's requests in a temporary directory, so a previous run doesn't affect the count. The CORS origin is the address of the web app, including its scheme and port.
@@ -76,13 +76,13 @@ Save this as `index.html` next to the `mocks` directory:
 </html>
 ```
 
-Serve the page with your development server on `http://localhost:5173`. For this standalone example, Python's server works too:
+Serve the page with your development server on `http://127.0.0.1:5173`. For this standalone example, Python's server works too:
 
 ```sh
 python3 -m http.server 5173 --bind 127.0.0.1
 ```
 
-Open `http://localhost:5173` in the browser. The page should show `ann`. In an existing app, make the API base URL a development or test setting and point it at VLatte instead of the real API.
+Open `http://127.0.0.1:5173` in the browser. The page should show `ann`. In an existing app, make the API base URL a development or test setting and point it at VLatte instead of the real API.
 
 The `Authorization` header makes the browser send an `OPTIONS` preflight before the `GET`. VLatte's CORS support answers that preflight and allows the requested header. It isn't a mock and isn't counted in the journal. A request made with `credentials: 'include'` also needs `--cors-allow-credentials` and an allowed origin; see [CORS](/http/cors).
 
@@ -104,7 +104,13 @@ Before running the page again, reset the server to clear the journal and reload 
 curl -X POST http://127.0.0.1:8081/reset
 ```
 
-For tests that share a server, use [marks](/verify/admin-api#marks) to select each test's own requests. To try an error screen, change the mock's response status to `503`, reload with `POST /mocks/reload`, and reload the page. The example displays `users: status 503`.
+For tests that share a server, use [marks](/verify/admin-api#marks) to select each test's own requests. Change the mock's response status to `503`, then load the changed fixture:
+
+```sh
+curl --fail-with-body -X POST http://127.0.0.1:8081/mocks/reload
+```
+
+Reload the page. It displays `users: status 503`.
 
 ## Connect a mobile app
 

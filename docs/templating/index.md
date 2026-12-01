@@ -196,7 +196,7 @@ response:
 
 For an engine of your own, add a `crypto.Signer` private key with `vlatte.WithSigningKey(kid, alg, key)` when creating the `vlatte.GoTemplateEngine`, then pass it with `Setup().TemplateEngine(engine)`. Setting both `TemplateKeys` and `TemplateEngine` is an error.
 
-Signing replies and matching incoming tokens are separate operations. The [`jwt` matcher](/matchers/json-xml#jwts) only decodes a token; `signedjwt` verifies its signature and lifetime with public keys you give it. It doesn't read the template engine's signing keys.
+Signing replies and matching incoming tokens are separate operations. The [`jwt` matcher](/matchers/#jwts) only decodes a token; `signedjwt` verifies its signature and lifetime with public keys you give it. It doesn't read the template engine's signing keys.
 
 ## Environment variables
 

@@ -1,18 +1,28 @@
 # Guides
 
-Each guide works through one task from start to end, with code you can run. The sections on [HTTP](/http/), [gRPC](/grpc/) and each feature say what each part does; the guides show the parts together.
+## Test a client
 
-| Guide | What you build |
-|---|---|
-| [Testing a frontend client](/guides/testing-a-frontend-client) | A mock API for a browser app without Go, with CORS, request verification and mobile connection notes. |
-| [Testing a REST client](/guides/testing-a-rest-client) | Tests of a Go client of a users API: the happy path, an error answer, and what the client sent. |
-| [Mock files and the CLI](/guides/mock-files-and-the-cli) | Mock files with editor support, served by the `vlatte` command and loaded by Go tests. |
-| [Record and replay](/guides/record-and-replay) | Mock files recorded from a real API once and replayed in every later run. |
-| [Chaos testing](/guides/chaos-testing) | Tests that a client retries a failing server, survives a reset connection, and gives up on a slow one. |
-| [Stateful flows](/guides/stateful-flows) | A cart and checkout flow whose answers depend on what came before, tested in parallel. |
-| [Testing a gRPC streaming client](/guides/grpc-streaming-client) | Tests of a client of a server stream, through errors and a server that dies midway. |
-| [Docker Compose](/guides/docker-compose) | vlatte next to an app under test, with mocks changed over the admin API. |
-| [Testing webhooks](/guides/webhooks) | A payment API that calls your service back, and a test that the callback came. |
-| [HTTPS and mTLS mocks](/guides/https-mtls) | Tests of a client of an HTTPS-only API, with mutual TLS, and the CLI serving the same mock. |
-| [Testing an LLM streaming client](/guides/llm-streaming) | Tests of a client of a chat API that streams its answers, through a dropped stream and a rate limit. |
-| [Mocking a remote MCP server](/guides/mcp-server) | Mock files that play an MCP server over Streamable HTTP, and a test of an MCP client against them. |
+| Guide | What you need | What you see |
+|---|---|---|
+| [Testing a frontend client](/guides/testing-a-frontend-client) | Docker, Python, curl and a browser | The page renders `ann`, the journal confirms one request, and the UI shows a 503 after the mock changes. |
+| [Testing a REST client](/guides/testing-a-rest-client) | Go | Tests check the returned user, a 404 and the JSON body sent by the client. |
+| [Testing a gRPC streaming client](/guides/grpc-streaming-client) | Go | A client reads all updates on success and keeps the first update if the stream fails. |
+| [Testing an LLM streaming client](/guides/llm-streaming) | VLatte CLI, curl and Go | Streamed chunks assemble into `Hello, world`, and the client distinguishes an interrupted stream from a 429. |
+| [Mocking a remote MCP server](/guides/mcp-server) | Go, VLatte and the MCP Go SDK | A tool call reports progress before its result, and an interrupted stream resumes from an event ID. |
+
+## Run and reuse mocks
+
+| Guide | What you need | What you see |
+|---|---|---|
+| [Mock files and the CLI](/guides/mock-files-and-the-cli) | VLatte CLI and curl, with Go for the optional test | One request returns user 7 and another identifies the path parameter that failed to match. |
+| [Docker Compose](/guides/docker-compose) | Docker Compose, curl and OpenSSL, plus a Dockerfile to run your own app | A mock payment changes from authorized to declined and back after an admin override and reset. |
+| [Record and replay](/guides/record-and-replay) | Go and Python | A test passes with the same response after the upstream stops. |
+
+## Exercise service behavior
+
+| Guide | What you need | What you see |
+|---|---|---|
+| [Chaos testing](/guides/chaos-testing) | Docker Compose and curl | A stock endpoint fails twice, recovers, and then triggers a client deadline in a separate run. |
+| [Stateful flows](/guides/stateful-flows) | Go | One shopper can check out while another shopper's empty cart gets a 409. |
+| [Testing webhooks](/guides/webhooks) | VLatte CLI and curl, or Go | A payment is accepted and the shop journal confirms one callback. |
+| [HTTPS and mTLS mocks](/guides/https-mtls) | VLatte CLI, mkcert and curl, with Go for the library example | The trusted client succeeds with its certificate and gets a handshake error without it. |

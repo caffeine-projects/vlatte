@@ -1,42 +1,110 @@
 # Quick start
 
-Choose [HTTP](#http) or [gRPC](#grpc) to embed VLatte in a Go test. For a client in another language, use [the CLI](#the-cli) to serve mock files; a binary or Docker image needs no Go installation.
+To run a standalone server for any client, follow [the CLI example](#the-cli). To embed a mock in Go, choose either test below. Start in an empty directory with Go 1.27 or later:
+
+```sh
+go mod init example.com/vlatte-demo
+go get github.com/caffeine-projects/vlatte@v1.4.0
+```
+
+For other ways to get VLatte, see [Installation](/getting-started/installation).
 
 ## HTTP
 
-A test starts a server, adds a mock, and points the code under test at `m.URL(...)`:
-
-<<< @/../mockhttp/example_test.go#example{go}
-
-In a test, use `t.Cleanup(m.Close)` in place of `defer`, and `scoped.AssertCalled(t)` to fail the test when the mock wasn't called:
+Save this as `hello_test.go`. The request goes to the mock server's own URL. The test checks the response and verifies that the mock handled the request.
 
 ```go
+package demo_test
+
+import (
+	"io"
+	"net/http"
+	"testing"
+
+	"github.com/caffeine-projects/vlatte/mockhttp"
+)
+
 func TestHello(t *testing.T) {
 	m := mockhttp.MustNew()
 	m.MustStart()
 	t.Cleanup(m.Close)
 
 	scoped := m.MustMock(mockhttp.Getf("/hello").Reply(mockhttp.OK().PlainText("hello world")))
+	resp, err := http.Get(m.URL("/hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
 
-	// ... call m.URL("/hello") ...
-
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || string(body) != "hello world" {
+		t.Fatalf("GET /hello returned %s, body %q", resp.Status, body)
+	}
 	scoped.AssertCalled(t)
 }
 ```
 
-`mockhttp.New` does the same as `MustNew` but returns an error instead of panicking. Pass `mockhttp.Setup()` to either one to configure the server: its address, TLS, CORS, proxying or recording, for example.
+```sh
+go mod tidy
+go test -v .
+```
+
+Look for `PASS: TestHello` in the output.
 
 ## gRPC
 
-A gRPC mock server serves any method of the services whose generated code the program imports. `InMemory()` needs no port: `m.Dial()` connects to it.
+Save this as `health_test.go`. The standard gRPC health client calls a unary method on an in-memory server. The test checks that the client receives the status configured by the mock.
 
-<<< @/../mockgrpc/example_test.go#example{go}
+```go
+package demo_test
+
+import (
+	"testing"
+
+	"github.com/caffeine-projects/vlatte/mockgrpc"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+)
+
+func TestHealth(t *testing.T) {
+	m := mockgrpc.MustNew(mockgrpc.Setup().InMemory())
+	m.MustStart()
+	t.Cleanup(m.Close)
+
+	m.MustMock(mockgrpc.Method(healthpb.Health_Check_FullMethodName).
+		Reply(mockgrpc.Message(&healthpb.HealthCheckResponse{Status: healthpb.HealthCheckResponse_SERVING})))
+
+	client := healthpb.NewHealthClient(m.MustDial())
+	reply, err := client.Check(t.Context(), &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("health check returned %v", reply.GetStatus())
+	}
+}
+```
+
+```sh
+go mod tidy
+go test -v .
+```
+
+Look for `PASS: TestHealth` in the output.
 
 ## The CLI
 
 Use a CLI built from the version of VLatte documented here; see [Installation](/getting-started/installation). For a complete browser workflow without Go, follow [Testing a frontend client](/guides/testing-a-frontend-client).
 
-Write a mock file:
+From an empty directory, create the fixture directory:
+
+```sh
+mkdir -p testdata/vlatte/_mocks
+```
+
+Save this as `testdata/vlatte/_mocks/hello_mock.yaml`:
 
 ```yaml
 # testdata/vlatte/_mocks/hello_mock.yaml

@@ -1,6 +1,6 @@
 # Request matching
 
-A mock matches a request when every matcher it has matches. Each part of the request has a builder method in Go and a key under `request` in a [mock file](/http/mock-files). The matchers themselves, such as `match.Equal` or `[contains, x]`, are shared by every protocol: see [Matchers](/matchers/).
+A mock matches a request when every matcher it has matches. Each part of the request has a builder method in Go and a key under `request` in a [mock file](/http/mock-files). In a mock-file matcher array such as `[contains, x]`, the first item names the matcher and the following items are its arguments. See [Mock-file syntax](/matchers/#mock-file-syntax) for literals and nested matchers.
 
 ## What a mock can match
 
@@ -22,7 +22,7 @@ A mock matches a request when every matcher it has matches. Each part of the req
 | `ClientIP(m)` | `client_ip` | The client's address, as the server's connection has it, not `X-Forwarded-For`. |
 | `FormField`, `FormFields`, `FormFile` | `form`, `forms`, `form_file` | Form fields and files: see [Forms and multipart](/http/forms-multipart). |
 | `Body(matchers...)` | `body` | The body. See [JSON and XML bodies](#json-and-xml-bodies). |
-| `Matches(m)`, `RequestMatches(fn)` | `custom` | The whole `*http.Request`. See [Custom matchers](/matchers/custom). |
+| `Matches(m)`, `RequestMatches(fn)` | `custom` | The whole `*http.Request`. See [Custom matchers](/matchers/#custom-matchers). |
 
 ```go
 m.MustMock(mockhttp.Postf("/pets").
@@ -142,7 +142,7 @@ response:
 
 ## JSON and XML bodies
 
-`[eqj, {...}]` matches a JSON body equal to a document, `[jsonschema, schema]` one that conforms to a JSON Schema, `[eqx, '...']` an equal XML document, and `[jsonpath, ...]` and `[xpath, ...]` match what a path selects. Their options, such as `ignore_array_order`, are in [JSON and XML](/matchers/json-xml).
+`[eqj, {...}]` matches a JSON body equal to a document, `[jsonschema, schema]` one that conforms to a JSON Schema, `[eqx, '...']` an equal XML document, and `[jsonpath, ...]` and `[xpath, ...]` match what a path selects. Their options, such as `ignore_array_order`, are in [JSON and XML](/matchers/#json-and-xml).
 
 ```yaml
 request:

@@ -95,35 +95,14 @@ A reply's `body` is text as is, and any other value as JSON. A body that isn't U
 
 ## Matching
 
-The `request` key matches requests as the Go builder does: see [Request matching](/http/matching) for every key, and [Matchers](/matchers/) for the matcher lists, such as `[contains, x]` or `[jsonpath, $.id, [gt, 1]]`, and [Custom matchers](/matchers/custom) for matchers of your own, in `request.custom`.
+A matcher array starts with the matcher name, followed by one item per argument, as in `[contains, x]`. See [Mock-file syntax](/matchers/#mock-file-syntax) for shorthand and nested arrays. [Request matching](/http/matching) lists the `request` keys, and [Custom matchers](/matchers/#custom-matchers) shows how to register your own in `request.custom`.
 
 ## MCP server mocks
 
-A mock with `mcp` plays an [MCP](https://modelcontextprotocol.io) server over Streamable HTTP: `MCP(path)` in Go. It matches requests to exactly `mcp.endpoint`, so `/mcp` is neither `/mcp/` nor `/mcp/v2`, and REST mocks and other MCP servers, each at its own path, share the server. An MCP server takes two kinds of mocks:
+[Mock an MCP server](/http/mcp) walks through a complete endpoint and tool fixture. Set `mcp.endpoint` to the exact Streamable HTTP path (`mockhttp.MCP(path)` in Go). For example, a mock at `/mcp` matches only that path, so clients using `/mcp/` need a mock at `/mcp/`. REST mocks and MCP servers can share the same HTTP listener.
 
-- **The endpoint mock**, with `mcp.server` (`MCPServerInfo` in Go). It answers every request to its path but a tool call: `initialize`, with the client's protocol version when it knows it; `ping`; notifications, with `202`; `tools/list`, with the tools of the enabled tool mocks of its path, one per name, as the first of them in match order describes it; another method with JSON-RPC error `-32601`; a body that isn't JSON with `-32700`, which names `MaxBodyParsingLimit` when the server read only part of the body; and another HTTP method than `POST` with `405`. It takes no response key.
-- **A tool mock**, with `mcp.tool` (`MCPTool` in Go). It answers the calls of one tool. `arguments` match the arguments of the call, by name, as `request.header` matches headers. A number compares by its exact value, so `[equal, 9007199254740993]` matches that integer and not its neighbor. Its reply is `mcp_result`, or any other response key, such as `proxy`.
-
-```yaml
-id: weather
-mcp:
-  endpoint: /mcp
-  server: {name: weather, version: 1.0.0}
----
-id: forecast-lisbon
-request:
-  header:
-    authorization: [hasprefix, "Bearer "]
-mcp:
-  endpoint: /mcp
-  tool:
-    name: forecast
-    description: The forecast of a city
-    input_schema: {type: object, properties: {city: {type: string}}, required: [city]}
-    arguments: {city: [equal, Lisbon]}
-mcp_result:
-  json: {city: Lisbon, sky: clear}
-```
+- **Endpoint mock.** `mcp.server` (`MCPServerInfo` in Go) describes the server. It answers `initialize`, `ping`, notifications and `tools/list`. The list includes one entry per enabled tool name at this path. The first tool mock in match order supplies the description. Use the endpoint key by itself for lifecycle replies.
+- **Tool mock.** `mcp.tool` (`MCPTool` in Go) selects a tool name, and its `arguments` match call arguments by name. Numbers compare by exact value. The reply can be `mcp_result` or another response key such as `proxy`.
 
 `mcp_result` takes one of `text`, `json`, which answers the value as JSON text, and `error`, a JSON-RPC error with `code` and `message`. `is_error: true` makes a `text` the tool's own error. A `text` can be a template, with `template`: the arguments of the call are `{{ (fromJSON .Request.Body.String).params.arguments.city }}`.
 

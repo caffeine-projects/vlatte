@@ -31,8 +31,11 @@ try {
     }
     const source = readFileSync(join(root, path), 'utf8')
     const pins = [/(github\.com\/caffeine-projects\/vlatte(?:\/[\w./-]+)?@)(v[\w.+-]+)/g]
-    if (path === 'docs/getting-started/installation.md') {
+    if (path === 'docs/getting-started/installation.md' || path === 'docs/getting-started/release-binaries.md') {
       pins.push(/^(VERSION=)(v[\w.+-]+)$/gm)
+    }
+    if (path === 'docs/guides/chaos-testing.md') {
+      pins.push(/^(\s*image: ghcr\.io\/caffeine-projects\/vlatte:)(v[\w.+-]+)$/gm)
     }
     let updated = source
     for (const pin of pins) {

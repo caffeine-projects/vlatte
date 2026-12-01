@@ -1,10 +1,8 @@
-# Mocking a remote MCP server
+# Mock MCP progress and reconnects {#mocking-a-remote-mcp-server}
 
-This guide mocks a remote [MCP](https://modelcontextprotocol.io) server, a weather server over Streamable HTTP, with mock files, and tests an MCP client against it: the client connects, calls a tool, gets its progress and its result. It uses [event streams](/sse/), [templates](/templating/) and [JSON matching](/http/matching#json-and-xml-bodies).
+The weather client in this walkthrough calls `get_weather` for Lisbon. It receives a progress notification with `looking up Lisbon`, followed by the tool result `Sunny, 24°C in Lisbon`. A second example drops a stream and resumes it using the last event ID.
 
-::: tip
-This is vlatte playing an MCP server that your code calls. For vlatte serving MCP to your AI agent, so the agent can drive the mock server, see [MCP](/mcp/).
-:::
+Use these HTTP and SSE fixtures when the order and timing of protocol messages are part of what you want to test.
 
 ## How Streamable HTTP talks
 
@@ -12,45 +10,11 @@ An MCP client sends each JSON-RPC message as a `POST` to one endpoint, `/mcp` he
 
 ## With MCP mocks
 
-[MCP mocks](/http/mock-files#mcp-server-mocks) answer the protocol themselves: an endpoint mock answers `initialize`, `ping`, notifications and `tools/list`, and a mock per tool answers that tool's calls. Their answers are JSON:
-
-```yaml
-# testdata/mcp/weather.yaml
-id: weather
-mcp:
-  endpoint: /mcp
-  server: {name: weather, version: 1.0.0}
----
-id: forecast
-mcp:
-  endpoint: /mcp
-  tool:
-    name: forecast
-    input_schema: {type: object, properties: {city: {type: string}}}
-    arguments: {city: [equal, Lisbon]}
-mcp_result:
-  text: Sunny in Lisbon
-```
-
-In Go, the same mocks are:
-
-```go
-m.MustMock(
-	mockhttp.MCP("/mcp").ID("weather").MCPServerInfo("weather", "1.0.0"),
-	mockhttp.MCP("/mcp").ID("forecast").MCPTool("forecast", "").
-		MCPInputSchema(map[string]any{"type": "object", "properties": map[string]any{"city": map[string]any{"type": "string"}}}).
-		MCPArgument("city", match.Equal("Lisbon")).
-		Reply(mockhttp.MCPText("Sunny in Lisbon")),
-)
-```
-
-A call no tool mock matches, such as the forecast of another city, gets JSON-RPC error `-32602`, with status `200`, which lists the mocks that came closest. The client keeps its session and gets the error as the call's.
-
-To stream progress before a result, which MCP mocks don't, write the messages as plain HTTP mocks, as the rest of this guide does.
+For JSON endpoint and tool replies, use the built-in [MCP mocks](/http/mcp). To test an agent that administers VLatte itself, see [Control VLatte with MCP](/mcp/).
 
 ## The mock files
 
-Each message is a mock that matches the method of the JSON-RPC body with `jsonpath`, so every mock gets its own requests at the one endpoint.
+Save the seven YAML fixtures below under `testdata/mcp/` in the Go test directory. Use a module with VLatte and the MCP Go SDK installed. Each POST fixture matches the JSON-RPC method with `jsonpath` so all messages use the same endpoint.
 
 `initialize` answers with an event stream. Its one event is the result, a template that takes the request's `id` and agrees to the protocol version the client asked for:
 
@@ -201,9 +165,25 @@ response:
 
 ## The test
 
-The test loads the mock files, and connects the [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk)'s client to the server, as an agent would. It calls the tool with a progress token, so the server's progress reaches the client's handler:
+Save this as `weather_test.go`. The [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) sends the handshake. The progress token lets the SDK route the notification to the handler.
+
+Run `go test -run TestCallsTheWeatherTool -v` and confirm that the progress message, tool result and single tool call all pass.
 
 ```go
+package weather_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/caffeine-projects/vlatte"
+	"github.com/caffeine-projects/vlatte/mockhttp"
+)
+
 func TestCallsTheWeatherTool(t *testing.T) {
 	files, err := filepath.Glob("testdata/mcp/*.yaml")
 	if err != nil {
@@ -220,6 +200,9 @@ func TestCallsTheWeatherTool(t *testing.T) {
 	t.Cleanup(m.Close)
 	scoped := m.MustMock(builders...)
 
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
 	progress := make(chan string, 1)
 	client := mcp.NewClient(&mcp.Implementation{Name: "agent", Version: "v1"}, &mcp.ClientOptions{
 		ProgressNotificationHandler: func(_ context.Context, req *mcp.ProgressNotificationClientRequest) {
@@ -227,23 +210,39 @@ func TestCallsTheWeatherTool(t *testing.T) {
 		},
 	})
 
-	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.URL("/mcp")}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: m.URL("/mcp")}, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	tools, err := session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tools.Tools) != 1 || tools.Tools[0].Name != "get_weather" {
+		t.Fatalf("tools = %v, want get_weather", tools.Tools)
 	}
 
 	params := &mcp.CallToolParams{Name: "get_weather", Arguments: map[string]any{"city": "Lisbon"}}
 	params.SetProgressToken("call-1")
 
-	res, err := session.CallTool(t.Context(), params)
+	res, err := session.CallTool(ctx, params)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := res.Content[0].(*mcp.TextContent).Text; text != "Sunny, 24°C in Lisbon" {
-		t.Fatalf("text = %q", text)
+	if res.IsError || len(res.Content) != 1 {
+		t.Fatalf("result = %+v, want one text item", res)
 	}
-	if msg := <-progress; msg != "looking up Lisbon" {
-		t.Fatalf("progress = %q", msg)
+	if content, ok := res.Content[0].(*mcp.TextContent); !ok || content.Text != "Sunny, 24°C in Lisbon" {
+		t.Fatalf("content = %#v, want Sunny, 24°C in Lisbon", res.Content[0])
+	}
+	select {
+	case msg := <-progress:
+		if msg != "looking up Lisbon" {
+			t.Fatalf("progress = %q", msg)
+		}
+	case <-ctx.Done():
+		t.Fatal("context ended while waiting for progress")
 	}
 
 	if err := session.Close(); err != nil {
@@ -261,7 +260,9 @@ A stream counts once it starts, but a mock that doesn't stream, such as `mcp-del
 
 ## A call the server closes
 
-A server may close the stream of a long call once it sent an event with an id, to free the connection. The client then reconnects with a `GET` that carries that id as its `Last-Event-ID`, and gets the answer there. Two more mocks play it, with the call's JSON-RPC id as the event id, so the mock that resumes knows what it answers:
+A server may close the stream of a long call after sending an event ID. The client reconnects with a `GET` carrying that ID in `Last-Event-ID`. Use the call's JSON-RPC ID as the event ID so the resumed result can use the original call ID.
+
+Add these two mocks after loading the weather fixtures and before connecting the client. Import `github.com/caffeine-projects/vlatte/match`.
 
 ```go
 m.MustMock(
@@ -282,3 +283,5 @@ m.MustMock(
 ```
 
 The first stream ends after its event, and its `retry` tells the client to reconnect 10 ms later. `listen.yaml` doesn't match the reconnection, as it requires no `Last-Event-ID`. See [Reconnecting](/sse/reconnecting).
+
+Call `get_forecast` on the session with `mcp.CallToolParams{Name: "get_forecast", Arguments: map[string]any{"city": "Porto"}}`. The resumed call returns `Rain tomorrow`. To exercise the repository's reconnection test, run `go test ./mockhttp/e2e -run TestSSE_MCPAClientResumesAToolCallTheServerClosed` from the repository root.

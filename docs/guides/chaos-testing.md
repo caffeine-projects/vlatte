@@ -1,133 +1,133 @@
 # Chaos testing
 
-This guide checks that a client retries a failing server, survives a reset connection, and gives up on a slow one. It uses [sequences](/http/replies#sequences), [faults](/http/faults) and [priorities](/more/mock-lifecycle).
-
-## The client
-
-`get` retries a `GET` up to three times, on a `5xx` answer or a network error:
-
-```go
-// get retries a GET up to three times on a 5xx answer or a network error.
-func get(ctx context.Context, client *http.Client, url string) ([]byte, error) {
-	var last error
-	for range 3 {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if err != nil {
-			return nil, err
-		}
-
-		res, err := client.Do(req)
-		if err != nil {
-			last = err
-			continue
-		}
-
-		body, err := io.ReadAll(res.Body)
-		res.Body.Close()
-		if err != nil {
-			last = err
-			continue
-		}
-		if res.StatusCode >= 500 {
-			last = fmt.Errorf("status %d", res.StatusCode)
-			continue
-		}
-
-		return body, nil
-	}
-
-	return nil, last
-}
-```
+A checkout app reads stock from an inventory API. After two temporary failures of a read-only stock request, a client configured for up to three attempts should return the stock result on the third attempt. Use Docker Compose and curl to simulate the failures and verify recovery. VLatte stands in for inventory. Your checkout app owns the retry policy.
 
 ## A server that recovers
 
-`Seq` answers each request with the next reply, then the one of `OnSequenceEnded`: two `503`s, then the report. `AssertNumberOfCalls` checks the client called three times.
+In a new directory, save these two files. Create the `mocks` directory for the stock fixture. The optional `checkout` service shows where your own image belongs. Its Compose profile lets you run the inventory service by itself.
 
-```go
-func TestRetriesUntilTheServerRecovers(t *testing.T) {
-	m := mockhttp.MustNew(mockhttp.Setup().Silent())
-	m.MustStart()
-	t.Cleanup(m.Close)
+```yaml
+# compose.yaml
+services:
+  inventory:
+    image: ghcr.io/caffeine-projects/vlatte:v1.4.0
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - ./mocks:/vlatte/testdata/vlatte/_mocks:ro
 
-	scoped := m.MustMock(mockhttp.Getf("/report").Reply(mockhttp.Seq(
-		mockhttp.ServiceUnavailable(),
-		mockhttp.ServiceUnavailable(),
-	).OnSequenceEnded(mockhttp.OK().PlainText("done"))))
-
-	body, err := get(t.Context(), http.DefaultClient, m.URL("/report"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(body) != "done" {
-		t.Errorf("body = %q", body)
-	}
-
-	scoped.AssertNumberOfCalls(t, 3)
-}
+  checkout:
+    profiles: [app]
+    image: checkout:local
+    environment:
+      INVENTORY_URL: http://inventory:8080
+    depends_on:
+      inventory:
+        condition: service_healthy
 ```
 
-## A reset connection
-
-`fault.ConnectionResetByPeer()` resets the TCP connection before the status line. `Once()` serves it to the first request only; the next request falls through to the mock of priority 1, which answers.
-
-```go
-func TestRetriesAResetConnection(t *testing.T) {
-	m := mockhttp.MustNew(mockhttp.Setup().Silent())
-	m.MustStart()
-	t.Cleanup(m.Close)
-
-	m.MustMock(
-		mockhttp.Getf("/report").Once().WirePipe(fault.ConnectionResetByPeer()).Reply(mockhttp.OK()),
-		mockhttp.Getf("/report").Priority(1).Reply(mockhttp.OK().PlainText("done")),
-	)
-
-	body, err := get(t.Context(), http.DefaultClient, m.URL("/report"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(body) != "done" {
-		t.Errorf("body = %q", body)
-	}
-}
+```yaml
+# mocks/stock.mock.yaml
+request:
+  method: GET
+  path: /stock/42
+response_sequence:
+  responses:
+    - status: 200
+      body: available
+    - status: 503
+      body: unavailable
+    - status: 503
+      body: unavailable
+  after_ended:
+    status: 200
+    body: available
 ```
 
-Wire faults, such as resets, need HTTP/1.x: Go's client uses it against a plain `http://` server.
+Start inventory. The image's readiness probe leaves the stock sequence untouched.
+
+```sh
+docker compose up -d --wait inventory
+```
+
+Run this command four times from the host.
+
+```sh
+curl -sS -w ' HTTP %{http_code}\n' http://127.0.0.1:18080/stock/42
+```
+
+```text
+available HTTP 200
+unavailable HTTP 503
+unavailable HTTP 503
+available HTTP 200
+```
+
+These four requests verify the dependency fixture. Exercise your checkout app separately to see whether it retries.
+
+## Test your checkout client {#the-client}
+
+With your checkout image available locally, replace `checkout:local` with its tag. Set `http://inventory:8080` using the configuration your app reads. `inventory` is the service name on the Compose network. The curl probes run on the host and use the published port `18080`.
+
+Restart inventory from fresh sequence state and consume the healthy baseline once.
+
+```sh
+docker compose down
+docker compose up -d --wait inventory
+curl -sS -w ' HTTP %{http_code}\n' http://127.0.0.1:18080/stock/42
+docker compose --profile app up -d checkout
+```
+
+Trigger one operation in your app that reads stock for item 42. Keep other clients and startup checks from consuming that path. Check the app result, then run `docker compose logs inventory`. After the baseline, expect three stock attempts with statuses 503, 503 and 200, and a successful stock read in your app.
 
 ## A slow server
 
-`fault.Latency` delays every write of the answer. The client gives up after its timeout, and the test checks the error is a timeout:
-
-```go
-func TestGivesUpOnASlowServer(t *testing.T) {
-	m := mockhttp.MustNew(mockhttp.Setup().Silent())
-	m.MustStart()
-	t.Cleanup(m.Close)
-
-	m.MustMock(mockhttp.Getf("/report").
-		WirePipe(fault.Latency(vlatte.Latency(500*time.Millisecond))).
-		Reply(mockhttp.OK().PlainText("too late")))
-
-	client := &http.Client{Timeout: 100 * time.Millisecond}
-	_, err := get(t.Context(), client, m.URL("/report"))
-
-	if timeout, ok := errors.AsType[net.Error](err); !ok || !timeout.Timeout() {
-		t.Fatalf("err = %v, want a timeout", err)
-	}
-}
-```
-
-To slow only the body, use `Pipe` in place of `WirePipe`: the client then gets the status and headers at once. `fault.Bandwidth`, `fault.ChunkedDribbleDelay` and `fault.Timeout` shape a slow network in other ways: see [Faults](/http/faults).
-
-## The same in mock files
+Replace `mocks/stock.mock.yaml` with a two-second delay and a single successful [reply](/http/replies):
 
 ```yaml
 request:
   method: GET
-  path: /report
+  path: /stock/42
+delay: 2s
 response:
   status: 200
-  body: done
+  body: available
+```
+
+Recreate inventory so it loads the new file, then call it with a short deadline.
+
+```sh
+docker compose up -d --force-recreate --wait inventory
+curl --max-time 0.3 http://127.0.0.1:18080/stock/42
+```
+
+Curl exits with code `28` because the request exceeded its deadline. With a five-second deadline you get `available HTTP 200`.
+
+```sh
+curl --max-time 5 -w ' HTTP %{http_code}\n' http://127.0.0.1:18080/stock/42
+```
+
+Remove the services when finished, including the optional checkout if you started it.
+
+```sh
+docker compose --profile app down
+```
+
+## A reset connection
+
+To exercise recovery from a transport error, use [a connection reset](/http/faults#fault-pipes). A wire fault requires HTTP/1.x and can interrupt the connection before the client receives the status line. Pair a one-use reset mock with a lower-priority successful reply so the next attempt can recover. See [Mock lifecycle](/more/mock-lifecycle) for call limits and priority.
+
+## The same in mock files
+
+A `wire_pipes` latency fault delays writes of the response, including its headers. Use a body [pipe](/http/pipes) to delay only the body.
+
+```yaml
+request:
+  method: GET
+  path: /stock/42
+response:
+  status: 200
+  body: available
 wire_pipes:
   - type: latency
     delay: 500ms
@@ -135,6 +135,5 @@ wire_pipes:
 
 ## What you used
 
-- `Seq`, `OnSequenceEnded`: [Replies](/http/replies#sequences).
-- `WirePipe`, `fault.ConnectionResetByPeer`, `fault.Latency`: [Pipes](/http/pipes), [Faults](/http/faults).
-- `Once`, `Priority`, `AssertNumberOfCalls`: [Mock lifecycle](/more/mock-lifecycle), [Mocks](/http/mocks#asserting).
+- [Response sequences](/http/replies#sequences) for a dependency that recovers.
+- [Faults](/http/faults) and [pipes](/http/pipes) to exercise client timeouts and transport errors.

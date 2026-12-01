@@ -9,4 +9,11 @@ m.MustMock(mockgrpc.Method(pb.Greeter_SayHello_FullMethodName).Reply(mockgrpc.Me
 
 ## Call types
 
-A mock answers its method whatever its call type: unary, server streaming, client streaming or bidi streaming. A reply is checked against it when the mock is built: see [Replies](/grpc/replies) and [Streaming](/grpc/streaming).
+| Proto signature | Worked example |
+|---|---|
+| `rpc GetParcel(ParcelRef) returns (ParcelStatus);` | [Unary](/grpc/unary) |
+| `rpc WatchParcel(ParcelRef) returns (stream ParcelStatus);` | [Server streaming](/grpc/server-streaming) |
+| `rpc UploadScans(stream Scan) returns (Receipt);` | [Client streaming](/grpc/client-streaming) |
+| `rpc Dispatch(stream DispatchMessage) returns (stream DispatchMessage);` | [Bidirectional streaming](/grpc/bidirectional-streaming) |
+
+When a mock is built, VLatte checks that the reply is valid for the method. See [Replies](/grpc/replies) for message types and counts.

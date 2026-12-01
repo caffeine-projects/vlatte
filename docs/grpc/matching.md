@@ -1,6 +1,6 @@
 # Request matching
 
-They read the call's metadata and its request, as protojson writes it, with the field names of the `.proto` file: enums by name, `int64` values as text, timestamps in RFC 3339.
+Match a call by its metadata and request. Field and body matchers read protobuf JSON with the original proto field names, enum names, quoted `int64` values, and RFC 3339 timestamps. In a [mock-file matcher list](/matchers/#mock-file-syntax), the first item names the matcher and the remaining items are its arguments.
 
 | Matcher | Matches |
 |---|---|

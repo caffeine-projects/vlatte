@@ -4,7 +4,7 @@ const base = '/'
 const site = 'https://vlatte.dev/'
 const repo = 'https://github.com/caffeine-projects/vlatte'
 
-const tagline = 'Mock HTTP and gRPC APIs in Go tests or from files for apps in any language.'
+const tagline = 'Fast and Lightweight API Mocking Framework. Mock HTTP and gRPC APIs in Go tests, or run a standalone server from YAML or JSON for clients in any language.'
 
 // One sidebar for every page: each section folds, and the one that holds the page opens.
 const sidebar: DefaultTheme.SidebarItem[] = [
@@ -14,6 +14,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Introduction', link: '/getting-started/' },
       { text: 'Installation', link: '/getting-started/installation' },
+      { text: 'Release binaries', link: '/getting-started/release-binaries' },
       { text: 'Quick start', link: '/getting-started/quick-start' },
       { text: 'Concepts', link: '/getting-started/concepts' },
       { text: 'Settings', link: '/getting-started/settings' },
@@ -57,6 +58,20 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'Request matching', link: '/http/matching' },
       { text: 'Replies', link: '/http/replies' },
       { text: 'Forms and multipart', link: '/http/forms-multipart' },
+      {
+        text: 'Server-sent events (SSE)',
+        collapsed: true,
+        items: [
+          { text: 'Overview', link: '/sse/' },
+          { text: 'Events', link: '/sse/events' },
+          { text: 'Timing and lifetime', link: '/sse/timing' },
+          { text: 'Reconnecting', link: '/sse/reconnecting' },
+          { text: 'Testing a client\'s parser', link: '/sse/raw-events' },
+          { text: 'With other features', link: '/sse/other-features' },
+          { text: 'Testing an LLM streaming client', link: '/guides/llm-streaming' },
+        ],
+      },
+      { text: 'Mock an MCP server', link: '/http/mcp' },
       { text: 'Proxying', link: '/http/proxying' },
       { text: 'Pipes', link: '/http/pipes' },
       { text: 'Faults', link: '/http/faults' },
@@ -71,10 +86,19 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     collapsed: true,
     items: [
       { text: 'Overview', link: '/grpc/' },
+      {
+        text: 'RPC types',
+        items: [
+          { text: 'Unary', link: '/grpc/unary' },
+          { text: 'Server streaming', link: '/grpc/server-streaming' },
+          { text: 'Client streaming', link: '/grpc/client-streaming' },
+          { text: 'Bidirectional streaming', link: '/grpc/bidirectional-streaming' },
+        ],
+      },
       { text: 'Methods', link: '/grpc/methods' },
       { text: 'Request matching', link: '/grpc/matching' },
       { text: 'Replies', link: '/grpc/replies' },
-      { text: 'Streaming', link: '/grpc/streaming' },
+      { text: 'Streaming overview', link: '/grpc/streaming' },
       { text: 'Cuts', link: '/grpc/cuts' },
       { text: 'Descriptors and reflection', link: '/grpc/descriptors' },
       { text: 'Proxying', link: '/grpc/proxying' },
@@ -82,6 +106,11 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'TLS', link: '/grpc/tls' },
       { text: 'Troubleshooting', link: '/grpc/troubleshooting' },
     ],
+  },
+  {
+    text: 'Matchers',
+    collapsed: true,
+    items: [{ text: 'Overview', link: '/matchers/' }],
   },
   {
     text: 'OpenAPI',
@@ -99,34 +128,6 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     collapsed: true,
     items: [
       { text: 'Overview', link: '/more/' },
-      {
-        text: 'SSE (Server-sent Events)',
-        collapsed: true,
-        items: [
-          { text: 'Overview', link: '/sse/' },
-          { text: 'Events', link: '/sse/events' },
-          { text: 'Timing and lifetime', link: '/sse/timing' },
-          { text: 'Reconnecting', link: '/sse/reconnecting' },
-          { text: 'Testing a client\'s parser', link: '/sse/raw-events' },
-          { text: 'With other features', link: '/sse/other-features' },
-          { text: 'Testing an LLM streaming client', link: '/guides/llm-streaming' },
-          { text: 'Mocking a remote MCP server', link: '/guides/mcp-server' },
-        ],
-      },
-      {
-        text: 'Matchers',
-        collapsed: true,
-        items: [
-          { text: 'Overview', link: '/matchers/' },
-          { text: 'Equality and text', link: '/matchers/equality-text' },
-          { text: 'Numbers, dates and times', link: '/matchers/numbers-dates' },
-          { text: 'Lists and objects', link: '/matchers/lists-objects' },
-          { text: 'JSON and XML', link: '/matchers/json-xml' },
-          { text: 'Combining', link: '/matchers/combining' },
-          { text: 'Custom matchers', link: '/matchers/custom' },
-          { text: 'All matchers', link: '/matchers/reference' },
-        ],
-      },
       { text: 'Templating', link: '/templating/' },
       {
         text: 'Scenarios',
@@ -209,7 +210,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     items: [
       { text: 'Overview', link: '/agents/' },
       { text: 'Documentation for agents', link: '/agents/documentation' },
-      { text: 'MCP overview', link: '/mcp/' },
+      { text: 'Control VLatte with MCP', link: '/mcp/' },
       { text: 'MCP setup', link: '/mcp/setup' },
       { text: 'MCP tools', link: '/mcp/tools' },
     ],
@@ -219,7 +220,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     collapsed: true,
     items: [
       { text: 'Overview', link: '/reference/' },
-      { text: 'Go API', link: '/reference/go-api' },
+      { text: 'Go API', link: 'https://pkg.go.dev/github.com/caffeine-projects/vlatte', target: '_blank', rel: 'noopener noreferrer' },
       { text: 'Mock file schemas', link: '/reference/schemas' },
       { text: 'Admin API (OpenAPI)', link: `${site}reference/admin-api.html`, target: '_blank' },
       { text: 'Settings', link: '/reference/settings' },

@@ -12,7 +12,7 @@ vlatte publishes plain Markdown documentation and machine-readable API schemas. 
 | [HTTP mock file schema](/schemas/http.schema.json) | Complete and check the structure of HTTP mocks. |
 | [gRPC mock file schema](/schemas/grpc.schema.json) | Complete and check the structure of gRPC mocks. |
 | [Admin API OpenAPI document](/openapi/admin.yaml) | Find REST operations, parameters and response formats. |
-| [Go API](/reference/go-api) | Read exported package contracts on pkg.go.dev. |
+| [Go API](https://pkg.go.dev/github.com/caffeine-projects/vlatte){target="_blank" rel="noopener noreferrer"} | Read exported package contracts on pkg.go.dev. |
 
 ```sh
 curl -fsSL https://vlatte.dev/llms.txt

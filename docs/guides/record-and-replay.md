@@ -1,10 +1,33 @@
 # Record and replay
 
-This guide records a real API once, commits what it answered as mock files, and replays them in every later test run, without the API. It uses [recording and playback](/recording/) and [mock files](/http/mock-files).
+Start a local upstream → record a call → stop the upstream → replay the response. You need Go and Python 3. The same Go test checks for HTTP 200 and `{"id":1}` during both runs.
+
+## Start the local upstream
+
+Start this small upstream in a terminal. It returns the response the test expects.
+
+```sh
+python3 - <<'PY'
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class API(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/users/1":
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("X-Request-Id", "upstream-1")
+        self.end_headers()
+        self.wfile.write(b'{"id":1}')
+
+HTTPServer(("127.0.0.1", 9000), API).serve_forever()
+PY
+```
 
 ## A server that records on demand
 
-The test below serves the recordings in `testdata/api`. With `-record`, it sends the request to `API_URL` instead and records the answer. [Install the library](/getting-started/installation#the-library), then save this as `record_test.go` in a directory of its own inside your Go module:
+The test below serves the recordings in `testdata/api`. With `-record`, it sends the request to `API_URL` instead and records the answer. In another terminal, open a new directory and run `go mod init example.com/recording`. [Install the library](/getting-started/installation#the-library), then save this as `record_test.go` in the module directory.
 
 ```go
 package recording_test
@@ -83,46 +106,26 @@ The cleanup that stops recording uses `context.Background()` because the test's 
 
 ## Record, then replay without the upstream
 
-For a local walkthrough, start this small upstream in another terminal. It returns the response the test expects:
+Record the call once.
 
 ```sh
-python3 - <<'PY'
-from http.server import BaseHTTPRequestHandler, HTTPServer
-
-class API(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path != "/users/1":
-            self.send_error(404)
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(b'{"id":1}')
-
-HTTPServer(("127.0.0.1", 9000), API).serve_forever()
-PY
+go mod tidy
+API_URL=http://127.0.0.1:9000 go test . -run '^TestUsers$' -count=1 -args -record
 ```
 
-Record it once:
+List the recorded file with `ls testdata/api/*.mock.json`. Stop the Python upstream with Ctrl-C, then replay without the recording flag.
 
 ```sh
-API_URL=http://127.0.0.1:9000 go test . -run '^TestUsers$' -args -record
-```
-
-Check that `testdata/api` holds the recording, then stop the upstream with Ctrl-C and run the test again without `-record`:
-
-```sh
-go test . -run '^TestUsers$'
+go test . -run '^TestUsers$' -count=1
 ```
 
 The same status and body checks now pass using the files alone. For your own API, use its URL and client call, and assert the response your app depends on. Review the recordings before committing them.
 
 ## What a recording looks like
 
-Each call becomes a mock file, named after its request:
+The file for this call is named after the request. Its name starts with `GET-users-1-` and ends in `.mock.json`. The transform removed `X-Request-Id` from the saved response. The `Server` header varies with your Python version.
 
 ```json
-// testdata/api/GET-users-1-f20a0db5256583fc.mock.json
 {
   "id": "GET-users-1-f20a0db5256583fc",
   "name": "GET /users/1",
@@ -135,6 +138,9 @@ Each call becomes a mock file, named after its request:
     "header": {
       "Content-Type": [
         "application/json"
+      ],
+      "Server": [
+        "BaseHTTP/0.6 Python/3.9.6"
       ]
     },
     "status": 200
@@ -146,7 +152,7 @@ A recording matches its request's method, path and query, and its body, and no o
 
 ## Keep secrets out
 
-Recordings are plain text, and they get committed: review them first. The server's `RedactHeader` keeps the `Authorization` header's value out, and `RecordTransform` drops a header that changes on every call. `Set-Cookie` is left out by default. See [Secrets](/recording/files-secrets#secrets).
+Review recorded plain-text fixtures before committing them. `RedactHeader` masks `Authorization` in the request log. The recorder leaves out that request header and response headers such as `Set-Cookie` by default. This example uses `RecordTransform` to drop the upstream's request ID from the saved response. See [Secrets](/recording/files-secrets#secrets).
 
 ## Record with the CLI
 

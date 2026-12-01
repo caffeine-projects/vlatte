@@ -1,10 +1,13 @@
 export const pageSource = (link) => link.slice(1).replace(/\/$/, '/index') + '.md'
 
+// Resources stay in the navigation, but have no source page to read.
+export const resourceUrl = (link, standIns) => standIns[link] ?? (/^https?:\/\//i.test(link) ? link : undefined)
+
 export const sidebarPages = (sidebar, standIns) => {
   const pages = new Set()
   const visit = (items) => {
     for (const item of items) {
-      if (item.link && !standIns[item.link]) {
+      if (item.link && !resourceUrl(item.link, standIns)) {
         pages.add(pageSource(item.link))
       }
       if (item.items) {

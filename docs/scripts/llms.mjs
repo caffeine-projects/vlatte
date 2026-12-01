@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import config from '../.vitepress/config.ts'
-import { assertPageCoverage, pageSource, renderSidebar, sidebarPages } from './sidebar.mjs'
+import { assertPageCoverage, pageSource, renderSidebar, resourceUrl, sidebarPages } from './sidebar.mjs'
 import { assertSnippets, snippet } from './snippet.mjs'
 
 const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -18,8 +18,18 @@ const pub = join(docs, 'public')
 const site = config.sitemap.hostname
 
 // Sidebar links to pages that are not Markdown, and the file a model reads in their place.
-const standIns = { [site + 'reference/admin-api.html']: 'openapi/admin.yaml' }
-const compatibilityPages = ['recording/cli-admin.md']
+const standIns = { [site + 'reference/admin-api.html']: site + 'openapi/admin.yaml' }
+const compatibilityPages = [
+  'recording/cli-admin.md',
+  'reference/go-api.md',
+  'matchers/equality-text.md',
+  'matchers/numbers-dates.md',
+  'matchers/lists-objects.md',
+  'matchers/json-xml.md',
+  'matchers/combining.md',
+  'matchers/custom.md',
+  'matchers/reference.md',
+]
 
 // A link of the site made absolute: a page links to its Markdown copy, any other file to itself.
 const absolute = (link) => {
@@ -28,8 +38,7 @@ const absolute = (link) => {
   return site + (listed.has(page) || compatibilityPages.includes(page) ? page : path.slice(1)) + (hash ? `#${hash}` : '')
 }
 
-// Every page but the home page, which is made of Vue components, must be in the sidebar.
-// The former recording page stays available for existing links, outside the current navigation.
+// Current pages come from the sidebar. Former pages still have their original Markdown URLs.
 const listed = sidebarPages(config.themeConfig.sidebar, standIns)
 const pages = globSync('**/*.md', { cwd: docs, exclude: ['node_modules/**', ...config.srcExclude] })
 assertPageCoverage(pages, listed, compatibilityPages)
@@ -114,8 +123,9 @@ const fill = (template) => readFileSync(join(docs, 'scripts', template), 'utf8')
 
 const converted = new Map()
 const sections = renderSidebar(config.themeConfig.sidebar, (item) => {
-  if (standIns[item.link]) {
-    return `[${item.text}](${site}${standIns[item.link]})`
+  const resource = resourceUrl(item.link, standIns)
+  if (resource) {
+    return `[${item.text}](${resource})`
   }
   const page = pageSource(item.link)
   if (!converted.has(page)) {

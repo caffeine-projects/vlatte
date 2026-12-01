@@ -12,7 +12,7 @@ m.MustMock(mockgrpc.Method(pb.Tracking_Dispatch_FullMethodName).
 
 Use `Setup().MockFilePatterns("fixtures/*.yaml")` to replace the fixture patterns. The existing `MockFiles(...)` method adds patterns to an explicit Go selection. The CLI takes its paths from `grpc.mock_files` or `--grpc-mock-files`. Use `mockgrpc.FromFile` or `FromBytes` to build one mock explicitly.
 
-The keys in a mock file mirror the Go API. Editors can validate them with the [gRPC mock schema](/reference/schemas).
+The keys in a mock file mirror the Go API. In a [matcher list](/matchers/#mock-file-syntax), the first item names the matcher and the remaining items are its arguments. Editors can validate the file with the [gRPC mock schema](/reference/schemas).
 
 ```yaml
 id: denied
@@ -33,6 +33,8 @@ response:
 ```
 
 Start a YAML file with `# yaml-language-server: $schema=https://vlatte.dev/schemas/grpc.schema.json` for completion and checks in editors, or give a JSON file a `"$schema"` key: see [Mock file schemas](/reference/schemas).
+
+A scalar in `request.fields` means equality. For example, `id: P1` and `id: [equal, "P1"]` match the same value. Whole protobuf messages in `request.message` and `request.messages` use ordinary protobuf JSON data.
 
 ## Multiple mocks in a YAML file
 

@@ -1,11 +1,22 @@
 # CLI
 
-`vlatte` serves the mock files under `testdata/vlatte/_mocks` in the working directory:
+[Install the CLI](/getting-started/installation#the-cli), then [create the hello mock file](/getting-started/quick-start#the-cli). From the directory containing `testdata/vlatte/_mocks`, start the server:
 
 ```sh
 vlatte --addr=127.0.0.1:8080
-curl http://127.0.0.1:8080/hello
 ```
+
+In another terminal, `curl http://127.0.0.1:8080/hello` returns `hello world`.
+
+## Homebrew
+
+Run `vlatte version` to check which release you have. To update a Homebrew installation, run `brew update` followed by `brew upgrade --cask caffeine-projects/tap/vlatte`.
+
+## Installed with Go
+
+If your shell cannot find `vlatte`, run `go env GOBIN`. Add that directory to your `PATH`. If the output is empty, the executable is in the `bin` directory under `go env GOPATH`.
+
+## Run the server
 
 Without `--addr`, it listens on a random port and prints the URL. Settings can also come from a `.vlatterc` file or `VLATTE_*` environment variables; see [Configuration](/run/configuration). Run `vlatte --help` to list them, and `vlatte completion --help` to set up shell completion.
 

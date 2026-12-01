@@ -14,6 +14,8 @@ const fixture = (t, additional = {}) => {
     'README.md': 'go get github.com/caffeine-projects/vlatte@v1.0.0\ngo install github.com/caffeine-projects/vlatte/cmd/vlatte@v1.0.0\n',
     'docs/getting-started/installation.md': 'VERSION=v1.0.0\nARCHIVE="vlatte_${VERSION#v}_linux_amd64.tar.gz"\n',
     'docs/.vitepress/theme/components/home/HomeHero.vue': "const install = 'go get github.com/caffeine-projects/vlatte@v1.0.0'\n",
+    'docs/getting-started/release-binaries.md': 'VERSION=v1.0.0\n',
+    'docs/guides/chaos-testing.md': '    image: ghcr.io/caffeine-projects/vlatte:v1.0.0\n    image: checkout:local\n',
     'docs/new-page.md': 'go get github.com/caffeine-projects/vlatte/mockhttp@v1.0.0\n',
     'docs/run/docker.md': 'docker run --rm ghcr.io/caffeine-projects/vlatte version\n',
     'docs/history.md': 'Previously released v1.0.0.\nVERSION=v9.0.0\ngo get example.com/other@v1.0.0\n',
@@ -48,6 +50,8 @@ test('one command updates tracked and new source examples while preserving unrel
   assert.equal(f.read('README.md'), 'go get github.com/caffeine-projects/vlatte@v1.1.0\ngo install github.com/caffeine-projects/vlatte/cmd/vlatte@v1.1.0\n')
   assert.equal(f.read('docs/getting-started/installation.md'), 'VERSION=v1.1.0\nARCHIVE="vlatte_${VERSION#v}_linux_amd64.tar.gz"\n')
   assert.equal(f.read('docs/.vitepress/theme/components/home/HomeHero.vue'), "const install = 'go get github.com/caffeine-projects/vlatte@v1.1.0'\n")
+  assert.equal(f.read('docs/getting-started/release-binaries.md'), 'VERSION=v1.1.0\n')
+  assert.equal(f.read('docs/guides/chaos-testing.md'), '    image: ghcr.io/caffeine-projects/vlatte:v1.1.0\n    image: checkout:local\n')
   assert.equal(f.read('docs/new-page.md'), 'go get github.com/caffeine-projects/vlatte/mockhttp@v1.1.0\n')
   assert.equal(f.read('docs/release.json'), '{\n  "version": "v1.1.0"\n}\n')
   for (const path of ['docs/run/docker.md', 'docs/history.md', 'go.mod', 'docs/node_modules/example/README.md', 'docs/public/installation.md', 'docs/.ai/review.md']) {
@@ -60,16 +64,22 @@ test('one command updates tracked and new source examples while preserving unrel
   assert.deepEqual(f.snapshot(), updated)
 })
 
-test('a mismatched pin fails checking and updating before any files are changed', (t) => {
-  const f = fixture(t, { 'docs/zzz.md': 'go get github.com/caffeine-projects/vlatte@v0.9.0\n' })
-  const before = f.snapshot()
-  for (const argument of ['--check', 'v1.1.0']) {
-    const result = f.run(argument)
-    assert.equal(result.status, 1)
-    assert.equal(result.stderr, 'docs-version: docs/zzz.md: expected v1.0.0, not v0.9.0: make the version pins consistent before updating\n')
-    assert.deepEqual(f.snapshot(), before)
-  }
-})
+for (const [path, pin] of [
+  ['docs/zzz.md', 'go get github.com/caffeine-projects/vlatte@v0.9.0'],
+  ['docs/getting-started/release-binaries.md', 'VERSION=v0.9.0'],
+  ['docs/guides/chaos-testing.md', '    image: ghcr.io/caffeine-projects/vlatte:v0.9.0'],
+]) {
+  test(`a stale pin in ${path} fails checking and updating before writing`, (t) => {
+    const f = fixture(t, { [path]: pin + '\n' })
+    const before = f.snapshot()
+    for (const argument of ['--check', 'v1.1.0']) {
+      const result = f.run(argument)
+      assert.equal(result.status, 1)
+      assert.equal(result.stderr, `docs-version: ${path}: expected v1.0.0, not v0.9.0: make the version pins consistent before updating\n`)
+      assert.deepEqual(f.snapshot(), before)
+    }
+  })
+}
 
 test('the consistency check is read only and uses the declared version', (t) => {
   const f = fixture(t)

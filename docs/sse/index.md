@@ -2,16 +2,9 @@
 
 An HTTP mock replies with [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html): a `text/event-stream` body, sent event by event, each flushed to the client as it goes. Use it to test clients of streamed LLM answers, live feeds, job progress, notifications and MCP servers over Streamable HTTP.
 
-::: code-group
+Save this example as `testdata/vlatte/_mocks/prices.mock.yaml` in your project.
 
-```go [Go]
-m.MustMock(mockhttp.Getf("/prices").Reply(mockhttp.OK().EventStream(mockhttp.NewEventStream(
-	mockhttp.NewEvent().Name("price").ID("1").DataJSON(map[string]any{"value": 10}),
-	mockhttp.NewEvent().Name("price").ID("2").DataJSON(map[string]any{"value": 11}).Delay(time.Second),
-))))
-```
-
-```yaml [Mock file]
+```yaml
 request:
   method: GET
   path: /prices
@@ -30,12 +23,17 @@ response:
         delay: 1s
 ```
 
-```sh [CLI]
-vlatte --addr=127.0.0.1:8080   # with the mock file under testdata/vlatte/_mocks
-curl -N http://127.0.0.1:8080/prices
+Start VLatte from the project root.
+
+```sh
+vlatte --addr=127.0.0.1:8080
 ```
 
-:::
+From another terminal, open the stream with curl.
+
+```sh
+curl -N http://127.0.0.1:8080/prices
+```
 
 The client gets the first event at once, and the second a second later:
 
@@ -48,6 +46,15 @@ event: price
 id: 2
 data: {"value":11}
 
+```
+
+To set up the same stream in a Go test, register this mock.
+
+```go
+m.MustMock(mockhttp.Getf("/prices").Reply(mockhttp.OK().EventStream(mockhttp.NewEventStream(
+	mockhttp.NewEvent().Name("price").ID("1").DataJSON(map[string]any{"value": 10}),
+	mockhttp.NewEvent().Name("price").ID("2").DataJSON(map[string]any{"value": 11}).Delay(time.Second),
+))))
 ```
 
 ## What the reply sends
@@ -74,4 +81,4 @@ The admin API's `GET /events` and `GET /logs` are server-sent events too, but of
 | [Testing a client's parser](/sse/raw-events) | Raw events, cut connections, and other faults. |
 | [With other features](/sse/other-features) | Proxying, recording, CORS, the admin API and per-user feeds. |
 
-Two guides put the parts together: [Testing an LLM streaming client](/guides/llm-streaming) and [Mocking a remote MCP server](/guides/mcp-server).
+See [Testing an LLM streaming client](/guides/llm-streaming) for a client that assembles text from streamed events.

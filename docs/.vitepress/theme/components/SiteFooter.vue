@@ -35,7 +35,7 @@ const columns = [
       { text: 'GitHub', link: repo },
       { text: 'Releases', link: `${repo}/releases` },
       { text: 'Issues', link: `${repo}/issues` },
-      { text: 'pkg.go.dev', link: 'https://pkg.go.dev/github.com/caffeine-projects/vlatte' },
+      { text: 'pkg.go.dev', link: 'https://pkg.go.dev/github.com/caffeine-projects/vlatte', target: '_blank', rel: 'noopener noreferrer' },
     ],
   },
 ]
@@ -64,7 +64,7 @@ const href = (link: string) => (link.startsWith('http') ? link : withBase(link))
         <h2>{{ column.title }}</h2>
         <ul>
           <li v-for="item in column.links" :key="item.text">
-            <a :href="href(item.link)">{{ item.text }}</a>
+            <a :href="href(item.link)" :target="item.target" :rel="item.rel">{{ item.text }}</a>
           </li>
         </ul>
       </nav>

@@ -1,10 +1,12 @@
 # Docker Compose
 
-This guide runs vlatte next to an app under test with Docker Compose: the app calls a mocked payments API, a test changes the mocks over the admin API, and the admin API asks for a token. It uses [Docker](/run/docker), [mock files](/http/mock-files), the [admin API](/admin-api/) and [outbound rules](/http/proxying#outbound-rules).
+Run VLatte beside your app in Docker Compose. A test can authorize a payment, override the mock to decline it, and restore the original reply with a reset.
 
 ## Prerequisites
 
-Install Docker with Docker Compose. Put the files below in your app's directory, alongside the Dockerfile that builds your app. The app must read `PAYMENTS_URL` as its payments API base URL. For a self-contained browser example without an app image, use [Testing a frontend client](/guides/testing-a-frontend-client).
+You need Docker Compose, curl and OpenSSL. To run both services, start in an app directory with a Dockerfile. In this example the app reads its payments API base URL from `PAYMENTS_URL`. Use the environment setting your app actually reads.
+
+The app connects to `http://payments:8080` using the `payments` service name on the Compose network. From the host, curl connects to the published port at `http://127.0.0.1:8080`. You can verify the mock on its own by starting only the `payments` service.
 
 ## The files
 
@@ -31,7 +33,12 @@ response:
     status: authorized
 ```
 
-Create the `mocks` and `secrets` directories, then generate the token with `openssl rand -hex 32 > secrets/admin_token`.
+Create the directories and generate the admin token before starting the service.
+
+```sh
+mkdir -p mocks secrets
+openssl rand -hex 32 > secrets/admin_token
+```
 
 ## The compose file
 
@@ -40,9 +47,10 @@ Create the `mocks` and `secrets` directories, then generate the token with `open
 services:
   payments:
     image: ghcr.io/caffeine-projects/vlatte
+    command: ["--admin-dir="]
     ports:
-      - "8080:8080" # mocks
-      - "8081:8081" # admin API
+      - "127.0.0.1:8080:8080" # mocks
+      - "127.0.0.1:8081:8081" # admin API
     volumes:
       - ./mocks:/vlatte/testdata/vlatte/_mocks:ro
     environment:
@@ -64,37 +72,45 @@ secrets:
     file: ./secrets/admin_token
 ```
 
-- **The image** listens on every interface, on fixed ports: mocks on `8080`, the admin API on `8081`, and gRPC mocks on `50051`, with their admin API on `8082`.
-- **Mock files** mount over `/vlatte/testdata/vlatte/_mocks`, which the command serves.
-- **The health check** of the image runs `vlatte health`, which asks the admin API's readiness probe. Probes need no credentials, so `service_healthy` works with the token set, and the app starts once the mocks are loaded.
-- **The token** comes from a file, as a Docker secret: the token has no flag, so it never shows on the command line.
-- **Outbound rules** keep the mocks from reaching cloud metadata at `169.254.169.254`, should a proxy reply or a webhook be pointed there. Add the ranges of your internal networks too, but not the range of the compose network if the mocks proxy to other services in it.
+Run `docker compose up --build --wait` to start your app and the mock, or `docker compose up --wait payments` to run the mock alone. Compose starts the app once the image's readiness check reports that the mocks are loaded. `--admin-dir=` keeps admin overrides in memory so a reset removes them.
 
-Run `docker compose up --build --wait` from the app's directory to build the app and wait for the services to be ready.
+Send a payment to the published port on the host.
+
+```sh
+curl -i -X POST http://127.0.0.1:8080/payments
+```
+
+Expect HTTP `201 Created` with a JSON body containing `"status":"authorized"`.
 
 ## Changing mocks from a test
 
-The admin API takes a mock in the same format as a file. With the token:
+Send an override to the admin port using the token you created. The override has priority `-1`, so it matches before the file mock, which has the default priority `0`.
 
 ```sh
 TOKEN=$(cat secrets/admin_token)
 
-curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"id": "declined", "priority": -1, "request": {"method": "POST", "path": "/payments"}, "response": {"status": 402, "body": {"status": "declined"}}}' \
-  localhost:8081/mocks
+curl --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"declined","priority":-1,"request":{"method":"POST","path":"/payments"},"response":{"status":402,"body":{"status":"declined"}}}' \
+  http://127.0.0.1:8081/mocks
 
-# ... run the test of a declined payment ...
-
-curl -X POST -H "Authorization: Bearer $TOKEN" localhost:8081/reset
+curl -i -X POST http://127.0.0.1:8080/payments
 ```
 
-`POST /reset` removes the mocks the admin API added, loads the mock files again, starts every scenario over and clears the journal, so the next test starts clean. `QUERY /requests` checks what the app sent: see [Request journal](/more/journal).
+Expect HTTP `402 Payment Required` and `"status":"declined"`. Reset and repeat the request.
 
-The admin pages, such as `http://localhost:8081/`, ask for the token in the browser's sign-in prompt, as the password, with any username.
+```sh
+curl --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8081/reset
+curl -i -X POST http://127.0.0.1:8080/payments
+```
+
+The mock returns `201 Created` and `"status":"authorized"` again. `POST /reset` removes admin overrides, reloads the files, resets scenarios and clears the journal. Use [the request journal](/more/journal) to check what your app sent before resetting. Run `docker compose down` when finished.
+
+The admin pages, such as `http://127.0.0.1:8081/`, ask for the token in the browser's sign-in prompt, as the password, with any username.
 
 ## Proxies in containers
 
-Docker can set `HTTP_PROXY` and `HTTPS_PROXY` in containers from `~/.docker/config.json`, and so send the hosts of the compose network, such as `http://app:8080`, to that proxy: add them to `NO_PROXY` in the `environment` of the service.
+The example's [outbound rule](/http/proxying#outbound-rules) blocks access to the link-local cloud metadata address. If your mocks need to forward to another Compose service, keep that service reachable. Docker can set `HTTP_PROXY` and `HTTPS_PROXY` in containers from `~/.docker/config.json`, and so send the hosts of the compose network, such as `http://app:8080`, to that proxy: add them to `NO_PROXY` in the `environment` of the service.
 
 ## What you used
 

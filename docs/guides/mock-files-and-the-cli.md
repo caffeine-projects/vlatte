@@ -1,10 +1,12 @@
 # Mock files and the CLI
 
-This guide writes mock files with editor support, serves them with the `vlatte` command, changes them while it runs, and loads the same files in Go tests. It uses [mock files](/http/mock-files), [path templates](/http/matching#path-templates), [templates](/templating/), the [CLI](/run/cli) and the [admin API](/admin-api/).
+Serve a YAML mock with the [VLatte CLI](/getting-started/installation) and request a user with curl. `/users/7` returns a user, and `/users/abc` produces a diagnostic that points to the failed matcher.
 
 ## Write the files
 
-The command serves the files matching `testdata/vlatte/_mocks/*mock.yaml` and `*mock.yml`. The first line of each names its [schema](/reference/schemas), so editors complete keys and flag mistakes as you type.
+Start in an empty directory and run `mkdir -p testdata/vlatte/_mocks`. The CLI discovers files ending in `mock.yaml` or `mock.yml` there. The schema comment enables validation and completion in editors with YAML language server support.
+
+Save the file below. `[regex, '^[0-9]+$']` is a [matcher expression](/matchers/#mock-file-syntax). The first item names the matcher and the remaining items are its arguments. Here, the argument is the pattern that the captured `id` must match.
 
 ```yaml
 # yaml-language-server: $schema=https://vlatte.dev/schemas/http.schema.json
@@ -25,6 +27,40 @@ response:
     enabled: true
 ```
 
+`path_template` captures `7` from `/users/7`. The response template reads it as `.Request.PathParams.id`.
+
+## Serve them
+
+From the working directory, start the CLI.
+
+```sh
+vlatte --addr=127.0.0.1:8080 --admin-addr=127.0.0.1:8081
+```
+
+From another terminal, send a matching request.
+
+```sh
+curl -i http://127.0.0.1:8080/users/7
+```
+
+You get HTTP `200 OK` and the body `{"id": 7, "name": "user 7"}`.
+
+## Diagnose a near miss
+
+```sh
+curl -i http://127.0.0.1:8080/users/abc
+```
+
+The path shape matches, but `abc` fails the regex. With the default settings the server answers HTTP `418` and the response body includes this [near-miss diagnostic](/http/troubleshooting#near-misses).
+
+```md
+1. `get-user` (`get a user`): 2 of 3 parts matched; differs in `path_params id`
+```
+
+## Add a POST mock
+
+Save this second file. The `jsonpath` matcher selects `$.name` and applies the nested `[present]` matcher to it.
+
 ```yaml
 # yaml-language-server: $schema=https://vlatte.dev/schemas/http.schema.json
 # testdata/vlatte/_mocks/create-user_mock.yaml
@@ -37,6 +73,8 @@ request:
   body: [jsonpath, $.name, [present]]
 response:
   status: 201
+  header:
+    content-type: application/json
   header_template:
     location: '/users/{{ randomInt 100 999 }}'
   body: '{"name": {{ (fromJSON .Request.Body.String).name | toJSON }}}'
@@ -44,68 +82,62 @@ response:
     enabled: true
 ```
 
-`path_template` matches `/users/7` and reads `7` as `.Request.PathParams.id`. The second file answers with the name the request sent, read with `fromJSON`, and `toJSON` writes it back as a JSON string.
-
-## Serve them
+The response template reads the name using `fromJSON` and formats it as a JSON string using `toJSON`. Reload the mock files and try the new route.
 
 ```sh
-vlatte --addr=127.0.0.1:8080 --admin-addr=127.0.0.1:8081
+curl --fail-with-body -X POST http://127.0.0.1:8081/mocks/reload
+curl -i -H 'Content-Type: application/json' -d '{"name":"ann"}' http://127.0.0.1:8080/users
 ```
 
-```sh
-curl localhost:8080/users/7
-# {"id": 7, "name": "user 7"}
-
-curl -i -X POST -H 'Content-Type: application/json' -d '{"name": "ann"}' localhost:8080/users
-# HTTP/1.1 201 Created
-# Location: /users/124
-# {"name": "ann"}
-```
-
-A request no mock matches gets `418`, and a body that says which mocks came closest and why they didn't match. It is Markdown, or JSON for a client that asks for it: see [near misses](/http/troubleshooting#near-misses).
-
-```md
-# Request did not match
-
-No mock matched `GET http://127.0.0.1:8080/nope`.
-
-Request ID: `0f8c2b1e-6d4a-4c3e-9a57-2b8e1d4f7c90`
-
-## Closest mocks
-
-1. `get-user` (`get a user`): 1 of 3 parts matched; differs in `path_template`, `path_params id`
-
-## Next steps
-
-- Change the request, or the closest mock, in the parts they differ in.
-- See the request in the journal: `GET http://127.0.0.1:8081/requests/0f8c2b1e-6d4a-4c3e-9a57-2b8e1d4f7c90`
-```
+You get HTTP `201 Created`, a generated `Location` such as `/users/124`, and `{"name": "ann"}`.
 
 ## Change mocks while it runs
 
-The admin API takes mocks in the same format, as JSON or YAML:
+The admin API takes mocks in the same format, as JSON or YAML. The new route returns HTTP 204.
 
 ```sh
 curl -X POST -H 'Content-Type: application/json' \
   -d '{"request": {"method": "GET", "path": "/health-check"}, "response": {"status": 204}}' \
-  localhost:8081/mocks
+  http://127.0.0.1:8081/mocks
+curl -i http://127.0.0.1:8080/health-check
 ```
 
 The command keeps the mocks it adds across restarts, in `testdata/vlatte/_admin`. `POST /mocks/save` writes them as mock files into `_mocks`, to commit with the others. After editing a file, `POST /mocks/reload` loads the files again, or restart the command.
 
-The admin API also answers what the server got: `curl -X QUERY -H 'Content-Type: application/json' -d '{"method": "POST", "path": "/users", "limit": 0}' localhost:8081/requests` counts the requests to create users.
+Query the journal to count the requests to create users. If you sent the POST above once, the response reports `"count": 1`.
+
+```sh
+curl -X QUERY -H 'Content-Type: application/json' \
+  -d '{"method":"POST","path":"/users","limit":0}' \
+  http://127.0.0.1:8081/requests
+```
 
 ## Use the same files in Go tests
 
-A server made in Go loads the same folder on start, relative to the test's package directory:
+A Go server loads the same folder relative to the test's package directory. Initialize a Go module in the working directory, [install the library](/getting-started/installation#the-library), and save this as `users_test.go` beside `testdata`.
 
 ```go
+package users_test
+
+import (
+	"io"
+	"net/http"
+	"testing"
+
+	"github.com/caffeine-projects/vlatte/mockhttp"
+)
+
 func TestWithMockFiles(t *testing.T) {
 	m := mockhttp.MustNew()
 	m.MustStart()
 	t.Cleanup(m.Close)
 
-	res, err := http.Get(m.URL("/users/7"))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, m.URL("/users/7"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +152,8 @@ func TestWithMockFiles(t *testing.T) {
 	}
 }
 ```
+
+Run `go mod tidy`, then `go test -run '^TestWithMockFiles$' -count=1`. The test gets the same user from the file.
 
 `Setup().MockFilePatterns(...)` loads other files, `m.MustMock(mockhttp.FromFile(path))` loads one, and `m.Reload()` loads them again.
 

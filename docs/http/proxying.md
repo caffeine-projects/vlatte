@@ -1,29 +1,24 @@
 # Proxying
 
-vlatte sends requests on to real servers in three ways:
+Choose how to send traffic to an upstream server.
 
-- a **proxy reply**: a mock that answers with what its target answers, `From(target)` in Go and the `proxy` key in mock files;
-- the **forward proxy**: clients use the server as their HTTP proxy, `Setup().Proxy()` in Go and the `proxy` setting, and what no mock matches goes to its host;
-- the **recording target**: see [Recording and playback](/recording/).
+| What to forward | Where to configure it |
+|---|---|
+| One mock, such as a specific HTTP route or MCP tool | Use a [proxy reply](#proxy-replies) with `proxy` in the mock file or `From(target)` in Go. |
+| Unmatched traffic to a fixed upstream | Use [proxy all](#proxy-all) with `proxy_all` or `ProxyAll(From(target))`. |
+| Requests from a client configured to use an HTTP proxy | Enable the [forward proxy](#forward-proxy) with the `proxy` setting or `Setup().Proxy()`. |
 
-## How proxies answer
-
-The three share one engine, and answer alike:
-
-- The body streams as the upstream sends it, trailers included. A body of unknown length, or an event stream, reaches the client as it comes.
-- The hop-by-hop headers of either connection, such as `Connection`, `Keep-Alive` and `Proxy-Authorization`, don't go on. A request's `Te: trailers` does.
-- The upstream's `VLatte-*` headers, such as the debug headers of an upstream that is a vlatte server too, don't reach the client: it gets the proxy's.
-- Compressed bodies go on as they came, and a redirect goes back to the client: the proxy doesn't follow it.
-- A request that asks to switch protocols, such as a WebSocket handshake (`Connection: Upgrade`, `Upgrade: websocket`), asks the upstream too. Once the upstream switches, the client gets its `101`, and the two connections are piped until both sides end, or the server closes, while the mock's callbacks and events run. A mock counts the call, and the log shows it, when the switch is done. A mock's pipes apply to the connection too: see [Pipes](/http/pipes). A mock with response mappers doesn't ask the upstream to switch, as they can't apply to a connection: the upstream answers as to any request. `h2c`, which asks for HTTP/2 on the client's own connection, isn't asked on. An upstream that switches to a protocol the client didn't offer fails the call. A switch needs HTTP/1.1.
-- The timeout bounds the wait for the response headers, connecting and sending the request included: 30 seconds by default, and 0 waits forever. The body has no time limit.
-- A call that fails gets the server's answer to a failure, `ErrorStatusCode` with `VLatte-Error: reply`, unless the client left: then the log warns. Errors and logs show the upstream's URL without its password, and with its query values masked: `?api_key=xxxxx`. An upstream body that breaks off cuts the client's connection, so the client doesn't take part of it for all of it.
-- A request the proxy sends on carries the server's ID in `VLatte-Via`. A request that passes the same server 10 times, as in a loop, such as through a proxy reply whose target is the server itself, fails as a proxy loop rather than being sent on forever. A route may pass a server more than once, such as through a gateway that sends it back.
-- What the proxy keeps of a body, for the log, callbacks and events, is at most 1 MiB, and only when one of them reads it.
-- A request body the server read whole, shorter than `MaxBodyParsingLimit` and without `NoBodyParsing`, can be sent again: the transport resends a replayable request, such as one with an `Idempotency-Key`, on a new connection when the one it reused turned out closed.
+To save real traffic as fixtures, see [Recording HTTP traffic](/recording/http).
 
 ## Proxy replies
 
-The target's path and query come before the request's: with `target: http://api.local/v1?tenant=a`, a request to `/users?page=2` goes to `http://api.local/v1/users?tenant=a&page=2`. `trim_prefix` and `trim_suffix` cut the request path first: `trim_prefix` cuts whole segments, so `/api` cuts `/api/users` to `/users` and leaves `/apiary` as it is, and `trim_suffix` cuts text, such as an extension: `.json` cuts `/users.json` to `/users`. When the target has a path, a request path with a `.` or `..` segment, escaped or not, fails: it could leave that path. `request_header` sets headers of the request the target gets, in place of the client's values of the same name, and `remove_request_headers` leaves request headers out; `header` sets headers of the response, in place of the target's. `x_forwarded: true` (`XForwarded()` in Go) tells the target about the client: its address in `X-Forwarded-For`, after those of the proxies before, the host it asked for in `X-Forwarded-Host`, and its scheme in `X-Forwarded-Proto`. `preserve_host: true` (`PreserveHost()`) sends the target the `Host` the client asked for, in place of the target's own. `timeout` is the timeout. A mock's `delay` comes before the call: a client that leaves during it gets nothing, and the target isn't called. A mock with response mappers reads the whole body first, so they see it in `Body`: up to 1 MiB, the most a proxy keeps of a body. A larger body fails the reply, and so does an event stream (`text/event-stream`) at once, as it doesn't end; a stream of another type that never ends waits for the client to leave. A mock's pipes can change the body's length: the target's `Content-Length` doesn't go on. A mock's description, which the admin API serves, keeps the target as it was set, credentials included, so it loads back as the same mock.
+The target's path and query come first. With `target: http://api.local/v1?tenant=a`, a request to `/users?page=2` goes to `http://api.local/v1/users?tenant=a&page=2`.
+
+- **Path.** `trim_prefix` cuts whole segments, so `/api` cuts `/api/users` to `/users` and leaves `/apiary` as it is. `trim_suffix` cuts text, so `.json` cuts `/users.json` to `/users`. A target with a path rejects requests containing `.` or `..` segments, including escaped forms.
+- **Headers.** `request_header` replaces named request headers, `remove_request_headers` omits them, and `header` replaces named response headers. Use `x_forwarded: true` (`XForwarded()`) to send the caller's address, host and scheme in the `X-Forwarded-*` headers. Use `preserve_host: true` (`PreserveHost()`) to send the host the client requested.
+- **Timing.** The mock's `delay` runs before contacting the target. The reply's `timeout` bounds the time to upstream response headers.
+- **Bodies.** A response mapper reads the body before replying. Bodies over 1 MiB and `text/event-stream` responses fail with a mapper. Other streams that never end wait for the client to leave. A response pipe can change the body length, so the upstream's `Content-Length` is dropped.
+- **Credentials.** Mock descriptions served by the admin API retain the configured target URL, including credentials it contains.
 
 An [MCP tool mock](/http/mock-files#mcp-server-mocks) can reply with `proxy`, so one tool's calls go to a real MCP server while the others are mocked. The calls go as they came, with no session of the target's own, so the target must answer a call without one, as a stateless MCP server does.
 
@@ -51,6 +46,18 @@ client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)
 ```
 
 An intercepted connection speaks HTTP/1.1.
+
+## How proxies answer
+
+- The body streams as the upstream sends it, trailers included. A body of unknown length, or an event stream, reaches the client as it comes.
+- The hop-by-hop headers of either connection, such as `Connection`, `Keep-Alive` and `Proxy-Authorization`, don't go on. A request's `Te: trailers` does.
+- The upstream's `VLatte-*` headers, such as the debug headers of an upstream that is a vlatte server too, don't reach the client: it gets the proxy's.
+- Compressed bodies go on as they came, and a redirect goes back to the client: the proxy doesn't follow it.
+- A request that asks to switch protocols, such as a WebSocket handshake (`Connection: Upgrade`, `Upgrade: websocket`), asks the upstream too. Once the upstream switches, the client gets its `101`, and the two connections are piped until both sides end, or the server closes, while the mock's callbacks and events run. A mock counts the call, and the log shows it, when the switch is done. A mock's pipes apply to the connection too: see [Pipes](/http/pipes). A mock with response mappers doesn't ask the upstream to switch, as they can't apply to a connection: the upstream answers as to any request. `h2c`, which asks for HTTP/2 on the client's own connection, isn't asked on. An upstream that switches to a protocol the client didn't offer fails the call. A switch needs HTTP/1.1.
+- The timeout bounds the wait for the response headers, connecting and sending the request included: 30 seconds by default, and 0 waits forever. The body has no time limit.
+- A call that fails gets the server's answer to a failure, `ErrorStatusCode` with `VLatte-Error: reply`, unless the client left: then the log warns. Errors and logs show the upstream's URL without its password, and with its query values masked: `?api_key=xxxxx`. An upstream body that breaks off cuts the client's connection, so the client doesn't take part of it for all of it.
+- A request the proxy sends on carries the server's ID in `VLatte-Via`. A request that passes the same server 10 times, as in a loop, such as through a proxy reply whose target is the server itself, fails as a proxy loop rather than being sent on forever. A route may pass a server more than once, such as through a gateway that sends it back.
+
 
 ## Transports
 

@@ -4,7 +4,8 @@ Use these features to describe realistic API behavior, reuse mocks across tests 
 
 | Feature | What it helps you test |
 |---|---|
-| [SSE (Server-sent Events)](/sse/) | Streaming HTTP clients, event timing, reconnects and malformed event data. |
+| [Server-sent events (SSE)](/sse/) | Streaming HTTP clients, event timing, reconnects and malformed event data. |
+| [Mock an MCP server](/http/mcp) | Test a client against remote MCP tools served by HTTP mocks. |
 | [Matchers](/matchers/) | Request methods, paths, headers and structured values such as JSON, XML and JWT claims. |
 | [Templating](/templating/) | Replies that use values from the request, files or a key-value store. |
 | [Scenarios](/scenarios/) | Stateful flows, including separate state for each caller or test key. |
