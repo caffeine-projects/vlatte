@@ -1,10 +1,28 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
-  "ignorePresets": [":ignoreModulesAndTests"],
-  "enabledManagers": ["gomod", "github-actions", "npm", "dockerfile"],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "ignorePresets": [
+    ":ignoreModulesAndTests"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/examples/**"
+  ],
+  "enabledManagers": [
+    "gomod",
+    "github-actions",
+    "npm",
+    "dockerfile"
+  ],
   "timezone": "Europe/Berlin",
-  "schedule": ["* 0-6 * * *"],
+  "schedule": [
+    "* 0-6 * * *"
+  ],
   "minimumReleaseAge": "1 day",
   "prHourlyLimit": 3,
   "prConcurrentLimit": 10,
@@ -21,51 +39,91 @@
   "separateMajorMinor": false,
   "packageRules": [
     {
-      "matchManagers": ["gomod"],
+      "matchManagers": [
+        "gomod"
+      ],
       "separateMajorMinor": true,
-      "postUpdateOptions": ["gomodTidyAll"]
+      "postUpdateOptions": [
+        "gomodTidyAll"
+      ]
     },
     {
-      "matchManagers": ["gomod"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
       "groupName": "Go dependencies",
       "groupSlug": "go-dependencies"
     },
     {
-      "matchManagers": ["gomod"],
-      "matchUpdateTypes": ["major"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "dependencyDashboardApproval": true,
       "groupName": null
     },
     {
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "GitHub Actions",
       "groupSlug": "github-actions"
     },
     {
-      "matchManagers": ["npm"],
-      "matchFileNames": ["docs/package.json"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "docs/package.json"
+      ],
       "groupName": "docs dependencies",
       "groupSlug": "docs-dependencies"
     },
     {
-      "matchManagers": ["npm"],
-      "matchFileNames": ["docs/package.json"],
-      "matchDepTypes": ["overrides"],
-      "matchPackageNames": ["vite"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "docs/package.json"
+      ],
+      "matchDepTypes": [
+        "overrides"
+      ],
+      "matchPackageNames": [
+        "vite"
+      ],
       "separateMajorMinor": true
     },
     {
-      "matchManagers": ["npm"],
-      "matchFileNames": ["docs/package.json"],
-      "matchDepTypes": ["overrides"],
-      "matchPackageNames": ["vite"],
-      "matchUpdateTypes": ["major"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "docs/package.json"
+      ],
+      "matchDepTypes": [
+        "overrides"
+      ],
+      "matchPackageNames": [
+        "vite"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "dependencyDashboardApproval": true,
       "groupName": null
     },
     {
-      "matchManagers": ["dockerfile"],
+      "matchManagers": [
+        "dockerfile"
+      ],
       "groupName": "Docker images",
       "groupSlug": "docker-images"
     }
