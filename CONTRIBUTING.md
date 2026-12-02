@@ -85,7 +85,7 @@ fix: panic when Jitter deviation is over 200
 docs: document the exported API for pkg.go.dev
 ```
 
-The release notes list each `feat`, `fix` and `perf` commit by its first line. Mark a breaking change with `!` after the type or scope, as in `feat(admin)!: rewrite the admin API`: the notes list it under Breaking changes, whatever its type.
+The release notes list each `feat`, `fix`, `perf`, `refactor` and `chore` commit by its first line. Mark a breaking change with `!` after the type or scope, as in `feat(admin)!: rewrite the admin API`: the notes list it under Breaking changes, whatever its type.
 
 ## Pull requests
 

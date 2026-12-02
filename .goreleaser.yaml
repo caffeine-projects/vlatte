@@ -74,11 +74,17 @@ changelog:
     - title: Performance
       regexp: '^.*?perf(\(.+\))??!?:.+$'
       order: 3
+    - title: Refactors
+      regexp: '^refactor(\([^)]+\))?:.+$'
+      order: 4
+    - title: Chores
+      regexp: '^chore(\([^)]+\))?:.+$'
+      order: 5
   filters:
     exclude:
-      # Anchored, so a word such as test: in the description drops nothing. No !: a breaking refactor still reaches
+      # Anchored, so a word such as test: in the description drops nothing. No !: a breaking docs commit still reaches
       # Breaking changes.
-      - '^(chore|ci|docs|refactor|test)(\([^)]+\))?:.+$'
+      - '^(ci|docs|test)(\([^)]+\))?:.+$'
 
 # Tags with a suffix, such as -rc.1, are prereleases.
 release:
@@ -96,7 +102,7 @@ homebrew_casks:
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     directory: Casks
     homepage: https://vlatte.dev/
-    description: Mock HTTP and gRPC servers for Go tests, and a CLI that serves them from files
+    description: Fast and Lightweight API Mocking Framework
     # The binaries are not notarized: macOS would refuse to run them.
     hooks:
       post:
