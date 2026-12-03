@@ -2,8 +2,6 @@
 
 Thanks for helping with VLatte. This page covers what you need to get a change merged.
 
-- Coding conventions: [`CONVENTIONS.md`](CONVENTIONS.md)
-- Rules for AI coding tools: [`AGENTS.md`](AGENTS.md)
 - Security issues: [`SECURITY.md`](SECURITY.md). Never in a public issue.
 - User documentation: [vlatte.dev](https://vlatte.dev/)
 
@@ -60,7 +58,7 @@ gh workflow run docs.yml --ref main
 
 ## What reviewers look for
 
-[`CONVENTIONS.md`](CONVENTIONS.md) has the full rules. These are the ones most often missed:
+These are the rules most often missed:
 
 - **Tests check behavior.** Call the code the way a user does and assert the exact result. A test that still passes with the feature broken is wrong.
 - **Bug fixes start with a failing test.** Write the test that reproduces the bug, see it fail, then fix it.
@@ -94,7 +92,7 @@ The release notes list each `feat`, `fix`, `perf`, `refactor` and `chore` commit
 - Add or update tests for any change in behavior, and update the docs when usage changes.
 - All checks pass before you ask for review.
 
-You may use AI tools. You own every line you submit and must be able to explain it. The tools follow [`AGENTS.md`](AGENTS.md).
+You may use AI tools. You own every line you submit and must be able to explain it.
 
 ## Releasing
 

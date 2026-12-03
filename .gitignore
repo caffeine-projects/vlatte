@@ -61,3 +61,12 @@ docs/public/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 docs/.vitepress/generated/
+
+# Agents files
+CLAUDE.md
+AGENTS.md
+CONVENTIONS.md
+.agents/
+.agent
+.claude
+.pi
