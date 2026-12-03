@@ -8,7 +8,7 @@ Thanks for helping with VLatte. This page covers what you need to get a change m
 ## Prerequisites
 
 - Go 1.27 or later. CI tests the latest Go and the minimum in `go.mod`.
-- [golangci-lint](https://golangci-lint.run/) v2.14.0, for `make lint`.
+- [golangci-lint](https://golangci-lint.run/) v2.15.0, for `make lint`.
 - Node.js 26, the current LTS, for the docs site in `docs/`, which `make check` builds.
 - [Lychee](https://lychee.cli.rs/) v0.24.2, the version the pinned `lychee-action` installs, for the link check in `make check`.
 

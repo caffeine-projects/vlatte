@@ -8,8 +8,8 @@ SHELL := /bin/bash
 
 include examples/Makefile
 
-GOLANGCI_LINT_VERSION ?= v2.14.0 # keep in sync with the golangci-lint-action version in .github/workflows/ci.yml
-GORELEASER_VERSION ?= v2.20.0 # keep in sync with the goreleaser-action version in .github/workflows/release.yml and ci.yml
+GOLANGCI_LINT_VERSION ?= v2.15.0 # keep in sync with the golangci-lint-action version in .github/workflows/ci.yml
+GORELEASER_VERSION ?= v2.20.3 # keep in sync with the goreleaser-action version in .github/workflows/release.yml and ci.yml
 GOVULNCHECK_VERSION ?= v1.9.0 # keep in sync with the govulncheck commit in .github/workflows/security.yml
 FUZZTIME ?= 30s # time per target for make fuzz
 
