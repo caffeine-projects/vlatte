@@ -14,13 +14,13 @@ tool mvdan.cc/gofumpt
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/antchfx/xpath v1.3.9
-	github.com/getkin/kin-openapi v0.153.0
+	github.com/getkin/kin-openapi v0.154.0
 	github.com/google/go-jsonnet v0.22.0
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/mailgun/raymond/v2 v2.0.48
 	github.com/mattn/go-colorable v0.1.16
 	github.com/mattn/go-isatty v0.0.24
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/ohler55/ojg v1.28.10
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/rs/zerolog v1.35.1
@@ -30,9 +30,9 @@ require (
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/goleak v1.3.0
 	go.yaml.in/yaml/v4 v4.0.0
-	golang.org/x/net v0.63.0
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2
-	google.golang.org/grpc v1.85.0
+	golang.org/x/net v0.65.0
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
+	google.golang.org/grpc v1.85.1
 	google.golang.org/protobuf v1.36.12
 	pgregory.net/rapid v1.3.0
 )
@@ -52,14 +52,14 @@ require (
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/mod v0.42.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
-	golang.org/x/tools v0.52.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 	mvdan.cc/gofumpt v0.12.0 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
