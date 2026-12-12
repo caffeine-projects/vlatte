@@ -8,15 +8,15 @@ import (
 	"runtime/debug"
 )
 
-// New returns a middleware that answers a panic with status and header, and passes it, with its stack, to fn.
-func New(fn func(err error), status int, header http.Header) *Recover {
-	return &Recover{fn: fn, status: status, header: header}
-}
-
 type Recover struct {
 	status int
 	header http.Header
 	fn     func(err error)
+}
+
+// New returns a middleware that answers a panic with status and header, and passes it, with its stack, to fn.
+func New(fn func(err error), status int, header http.Header) *Recover {
+	return &Recover{fn: fn, status: status, header: header}
 }
 
 func (h *Recover) Recover(next http.Handler) http.Handler {
