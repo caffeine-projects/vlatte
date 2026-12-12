@@ -66,6 +66,11 @@ type Store struct {
 	notify func(Change)
 }
 
+// New creates an empty store.
+func New() *Store {
+	return &Store{data: make(map[string]*scenario)}
+}
+
 // Change is a change of the states of a [Store]'s scenarios, which it gives the function set with [Store.Notify].
 type Change struct {
 	// Scenario names the scenario that changed, or is empty when every scenario did, as ResetScenarios does.
@@ -86,11 +91,6 @@ func (s *Store) Notify(fn func(Change)) {
 	defer s.mu.Unlock()
 
 	s.notify = fn
-}
-
-// New creates an empty store.
-func New() *Store {
-	return &Store{data: make(map[string]*scenario)}
 }
 
 // Scenarios returns the state of the shared instance of every scenario that moved, by name: those a mock moved, and
