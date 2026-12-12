@@ -7,7 +7,7 @@ require (
 	github.com/netbirdio/netbird v0.83.2
 	github.com/stretchr/testify v1.12.1
 	golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10
-	google.golang.org/grpc v1.85.1
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
 
