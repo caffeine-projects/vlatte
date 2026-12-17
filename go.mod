@@ -13,7 +13,7 @@ tool mvdan.cc/gofumpt
 
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
-	github.com/antchfx/xpath v1.3.9
+	github.com/antchfx/xpath v1.4.1
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/google/go-jsonnet v0.22.0
 	github.com/google/jsonschema-go v0.4.4
@@ -31,7 +31,7 @@ require (
 	go.uber.org/goleak v1.3.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/net v0.65.0
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	pgregory.net/rapid v1.3.0
