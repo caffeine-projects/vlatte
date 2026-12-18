@@ -10,7 +10,7 @@ In a new directory, save these two files. Create the `mocks` directory for the s
 # compose.yaml
 services:
   inventory:
-    image: ghcr.io/caffeine-projects/vlatte:v1.4.1
+    image: ghcr.io/caffeine-projects/vlatte:v1.4.2
     ports:
       - "127.0.0.1:18080:8080"
     volumes:
