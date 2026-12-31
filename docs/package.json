@@ -10,8 +10,8 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "@fontsource/jetbrains-mono": "5.3.1",
-    "@fontsource/sora": "5.3.1",
+    "@fontsource/jetbrains-mono": "6.0.2",
+    "@fontsource/sora": "6.0.2",
     "vitepress": "1.6.4"
   },
   "overrides": {
